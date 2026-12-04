@@ -53,12 +53,26 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .editor-tabs button{flex:1;background:transparent;border-color:transparent}
 .editor-tabs button[aria-selected=true]{background:#403a30;border-color:#74654e;color:var(--accent)}
 .editor-panel{display:grid;gap:12px;min-width:0}
-.editor-panel[hidden],.layer-editor [hidden],#overlay[hidden]{display:none}
+.editor-panel[hidden],.layer-editor [hidden],#overlay[hidden],.stage [hidden]{display:none}
 .stage{position:relative}
 .stage #overlay{position:absolute;inset:0;pointer-events:none}
 .stage #overlay[data-editing=true]{pointer-events:auto;touch-action:pan-y;cursor:crosshair}
 .stage #overlay[data-layers=true][data-editing=true]{touch-action:none;cursor:grab}
 .stage #overlay[data-editing=true]:active{cursor:grabbing}
+.layer-tools{position:absolute;inset:0;overflow:clip;pointer-events:none}
+.layer-artboard,.layer-frame,.layer-guide{position:absolute}
+.layer-artboard{inset:0 auto auto 0}
+.layer-frame{box-sizing:content-box;border:1px solid var(--accent);box-shadow:0 0 0 1px #26211c,inset 0 0 0 1px #26211c;transform:translate(-50%,-50%) rotate(var(--angle))}
+.layer-handle{position:absolute;display:grid;place-items:center;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none}
+.layer-handle::after{content:'';box-sizing:border-box;width:10px;height:10px;background:var(--accent);border:1px solid #26211c;border-radius:2px;box-shadow:0 0 0 1px #fff8}
+.layer-handle:hover::after{background:#fff5df}
+.layer-handle[data-grip=rotate]{cursor:grab}
+.layer-handle[data-grip=rotate]:active{cursor:grabbing}
+.layer-handle[data-grip=rotate]::before{content:'';position:absolute;z-index:-1;top:50%;left:50%;width:1px;height:24px;background:var(--accent);box-shadow:0 0 0 1px #26211c;transform-origin:50% 0;transform:translateX(-50%) rotate(var(--stem-angle))}
+.layer-handle[data-grip=rotate]::after{content:'↻';width:21px;height:21px;display:grid;place-items:center;border-radius:50%;font:600 16px/1 system-ui;color:#302719}
+.layer-guide{z-index:1;background:#9ee2fa;box-shadow:0 0 0 1px #182f3ba0}
+.layer-guide-x{top:0;bottom:0;left:50%;width:1px}
+.layer-guide-y{left:0;right:0;top:50%;height:1px}
 .layer-editor{display:grid;align-content:start;gap:14px}
 .layer-bar,.layer-actions,.template-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .layer-bar select,.template-actions select{flex:1;min-width:130px}
@@ -85,7 +99,7 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 <body class="single-mode">
 <header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
 <main>
-<figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой." hidden></canvas></div></figure>
+<figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div></figure>
 <div class="workbench">
 <div class="editor-tabs" role="tablist" aria-label="Инструменты редактора">
 <button id="tab-gradient" type="button" role="tab" aria-selected="true" aria-controls="panel-gradient">Градиент</button>
@@ -2531,7 +2545,23 @@ for(let i=0;i<3;i++)byId('ai-card-'+i).addEventListener('click',()=>{if(aiSessio
 function createLayerEditor() {
   const tabs=['gradient','text','photo'];
   const overlay=byId('overlay'),ctx=overlay.getContext('2d');
+  const stage=overlay.parentElement,tools=byId('layer-tools');
+  const artboard=tools.querySelector('.layer-artboard'),selectionFrame=tools.querySelector('.layer-frame');
+  const guideX=tools.querySelector('.layer-guide-x'),guideY=tools.querySelector('.layer-guide-y');
+  const grips=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+  const rotationSides=[[0,-1,0],[0,1,180],[1,0,90],[-1,0,-90]];
+  let rotationSide=rotationSides[0];
+  const handles=grips.map(([x,y],index)=>{
+    const handle=document.createElement('span');
+    handle.className='layer-handle';handle.dataset.grip=index;
+    handle.style.left=(x+1)*50+'%';handle.style.top=(y+1)*50+'%';
+    return handle;
+  });
+  const rotationHandle=document.createElement('span');
+  rotationHandle.className='layer-handle';rotationHandle.dataset.grip='rotate';
+  selectionFrame.append(...handles,rotationHandle);
   const layerWidth=1080;
+  const minStretch=5,maxStretch=600;
   const fontStacks={
     'OSerif':'"OSerif", "Noto Serif", Georgia, serif',
     'Noto Serif':'"Noto Serif", Georgia, serif',
@@ -2541,7 +2571,8 @@ function createLayerEditor() {
   };
   const blends=[['source-over','Обычный'],['multiply','Умножение'],['screen','Экран'],['overlay','Перекрытие'],['soft-light','Мягкий свет'],['difference','Разница']];
   const positionFields=[
-    ['x','X центра, %',-100,200,.1],['y','Y центра, %',-100,200,.1],['angle','Поворот, °',-180,180]
+    ['x','X центра, %',-100,200,.1],['y','Y центра, %',-100,200,.1],['angle','Поворот, °',-180,180,.1],
+    ['stretchX','Масштаб слоя X, %',minStretch,maxStretch,.1],['stretchY','Масштаб слоя Y, %',minStretch,maxStretch,.1]
   ];
   const layerFields=[
     ['opacity','Непрозрачность, %',0,100],['blend','Наложение',blends]
@@ -2578,7 +2609,7 @@ function createLayerEditor() {
       ],true]
     ]
   };
-  const baseLayer={x:50,y:50,angle:0,opacity:100,blend:'source-over',visible:true,radius:0};
+  const baseLayer={x:50,y:50,angle:0,stretchX:100,stretchY:100,opacity:100,blend:'source-over',visible:true,radius:0};
   const defaults={
     text:{...baseLayer,type:'text',text:'Исәнмесез!',font:'OSerif',size:112,weight:400,color:'#fff5df',italic:false,underline:false,strike:false,caps:false,smallCaps:false,tracking:0,scaleX:100,scaleY:100,
       align:'center',lineHeight:112,box:86,stroke:0,strokeColor:'#252023',shadowBlur:0,shadowX:0,shadowY:0,shadowColor:'#252023',background:false,backgroundColor:'#252023',padding:20},
@@ -2622,7 +2653,7 @@ function createLayerEditor() {
       (isText?'<label>Текст слоя<textarea data-field="text" maxlength="4000" spellcheck="false"></textarea></label>':'')+
       fields[type].map(([title,items,open])=>'<details'+(open?' open':'')+'><summary>'+title+'</summary><div class="layer-grid">'+items.map(fieldMarkup).join('')+'</div></details>').join('')+
       (isText?'<p class="layer-caption" data-font-note hidden>В OSerif кириллица набирается гарнитурой Noto Serif.</p>':'')+
-      '<p class="layer-caption">Перетаскивайте слой на холсте. Для точного положения используйте X и Y.</p></div>'+
+      '<p class="layer-caption">Угловые ручки меняют размер с сохранением пропорций. Боковые растягивают слой, круглая поворачивает. Shift при перетаскивании угла отключает пропорции, при повороте задаёт шаг 15°. Alt отключает привязку к центру.</p></div>'+
       (isText?'<section class="layer-template" aria-label="Шаблоны текста"><h2>Шаблоны текста</h2>'+
       '<div class="template-actions"><input type="text" data-template-name aria-label="Название шаблона" placeholder="Название шаблона" maxlength="80"><button type="button" data-action="save-template">Сохранить</button></div>'+
       '<div class="template-actions"><select data-template aria-label="Сохранённые шаблоны"></select><button type="button" data-action="apply-template" title="Заменить текстовые слои слоями из шаблона">Применить</button><button type="button" data-action="delete-template">Удалить шаблон</button></div></section>':'')+
@@ -2721,8 +2752,11 @@ function createLayerEditor() {
 
   function current(type=activeTab) {return layers.find(layer=>layer.id===selected[type]);}
 
-  function remember() {
-    history.push({layers:layers.map(layer=>({...layer})),selected:{...selected}});
+  function remember(changedLayer,previousValues) {
+    history.push({
+      layers:layers.map(layer=>layer===changedLayer?{...layer,...previousValues}:{...layer}),
+      selected:{...selected}
+    });
     if(history.length>35)history.shift();
     updateUndo();
   }
@@ -2732,6 +2766,7 @@ function createLayerEditor() {
   }
 
   function undo() {
+    if(drag){finishDrag(true);return;}
     const previous=history.pop();
     if(!previous)return;
     layers=previous.layers;
@@ -2962,12 +2997,12 @@ function createLayerEditor() {
 
   function paint(target,stack,editing=false) {
     const context=target.getContext('2d');
-    const selection=editing?current():null;
     const scale=target.width/layerWidth;
     if(editing)geometry.clear();
     for(const layer of stack){
       if(!layer.visible)continue;
       const x=target.width*layer.x/100,y=target.height*layer.y/100,angle=layer.angle*Math.PI/180;
+      const stretchX=layer.stretchX/100,stretchY=layer.stretchY/100;
       // Composite a text layer as a whole so opacity applies once to fill, outline and effects.
       const isolated=layer.type==='text'&&(layer.opacity!==100||layer.blend!=='source-over');
       const surface=isolated?scratchContext:context;
@@ -2978,7 +3013,7 @@ function createLayerEditor() {
       surface.save();
       surface.translate(x,y);
       surface.rotate(angle);
-      surface.scale(scale,scale);
+      surface.scale(scale*stretchX,scale*stretchY);
       if(!isolated){
         surface.globalAlpha=layer.opacity/100;
         surface.globalCompositeOperation=layer.blend;
@@ -2992,21 +3027,60 @@ function createLayerEditor() {
         context.drawImage(scratch,0,0);
         context.restore();
       }
-      if(editing)geometry.set(layer.id,{bounds,x,y,angle,scale});
+      if(editing){
+        geometry.set(layer.id,{
+          bounds:{x:bounds.x*stretchX,y:bounds.y*stretchY,w:bounds.w*stretchX,h:bounds.h*stretchY},
+          x,y,angle,scale
+        });
+      }
     }
-    const outline=geometry.get(selection?.id);
-    if(outline){
-      const {x,y,angle,bounds}=outline;
-      const displayedWidth=canvasRect().width;
-      const pixel=displayedWidth?target.width/displayedWidth:1;
-      context.save();
-      context.translate(x,y);context.rotate(angle);
-      context.lineWidth=pixel;
-      const rect=[bounds.x*scale-4*pixel,bounds.y*scale-4*pixel,bounds.w*scale+8*pixel,bounds.h*scale+8*pixel];
-      context.strokeStyle='#202428';context.strokeRect(...rect);
-      context.strokeStyle='#eccb94';context.setLineDash([4*pixel,3*pixel]);context.strokeRect(...rect);
-      context.restore();
+  }
+
+  function rotateVector(x,y,angle) {
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    return {x:x*cos-y*sin,y:x*sin+y*cos};
+  }
+
+  function visualCenter({bounds,x,y,angle,scale}) {
+    const offset=rotateVector((bounds.x+bounds.w/2)*scale,(bounds.y+bounds.h/2)*scale,angle);
+    return {x:x+offset.x,y:y+offset.y};
+  }
+
+  function updateTransformControls(item) {
+    tools.hidden=!item;
+    if(!item)return;
+    const stageRect=overlay.getBoundingClientRect(),rect=canvasRect();
+    const center=visualCenter(item),ratio=rect.width/overlay.width;
+    const width=Math.max(58,item.bounds.w*item.scale*ratio+8);
+    const height=Math.max(58,item.bounds.h*item.scale*ratio+8);
+    Object.assign(artboard.style,{
+      left:(rect.left-stageRect.left)+'px',top:(rect.top-stageRect.top)+'px',
+      width:rect.width+'px',height:rect.height+'px'
+    });
+    Object.assign(selectionFrame.style,{
+      left:center.x*ratio+'px',top:center.y*ratio+'px',
+      width:width+'px',height:height+'px'
+    });
+    selectionFrame.style.setProperty('--angle',item.angle+'rad');
+    if(drag?.mode!=='rotate'){
+      rotationSide=rotationSides.find(([x,y])=>{
+        const offset=rotateVector(x*(width/2+26),y*(height/2+26),item.angle);
+        const screenX=rect.left+center.x*ratio+offset.x,screenY=rect.top+center.y*ratio+offset.y;
+        return screenX>=stageRect.left+13&&screenX<=stageRect.right-13
+          &&screenY>=stageRect.top+13&&screenY<=stageRect.bottom-13;
+      })||rotationSides[0];
     }
+    const [handleX,handleY,stemAngle]=rotationSide;
+    rotationHandle.style.left=width/2+handleX*(width/2+26)+'px';
+    rotationHandle.style.top=height/2+handleY*(height/2+26)+'px';
+    rotationHandle.style.setProperty('--stem-angle',stemAngle+'deg');
+    const cursors=['ew-resize','nwse-resize','ns-resize','nesw-resize'];
+    handles.forEach((handle,index)=>{
+      const [x,y]=grips[index],direction=Math.round((Math.atan2(y,x)+item.angle)/(Math.PI/4));
+      handle.style.cursor=cursors[(direction%4+4)%4];
+    });
+    guideX.hidden=!drag?.snapX;
+    guideY.hidden=!drag?.snapY;
   }
 
   function compose() {
@@ -3016,13 +3090,14 @@ function createLayerEditor() {
     overlay.dataset.layers=String(layers.some(layer=>layer.type===activeTab&&layer.visible));
     overlay.hidden=!editing&&!layers.some(layer=>layer.visible);
     overlay.tabIndex=editing?0:-1;
-    if(overlay.hidden)return;
+    if(overlay.hidden){updateTransformControls(null);return;}
     const [width,height]=sizes[currentFormat];
     if(overlay.width!==width||overlay.height!==height){overlay.width=width;overlay.height=height;}
     ctx.clearRect(0,0,width,height);
-    if(!layers.some(layer=>layer.visible)){geometry.clear();return;}
+    if(!layers.some(layer=>layer.visible)){geometry.clear();updateTransformControls(null);return;}
     ctx.drawImage(canvas,0,0,width,height);
     paint(overlay,layers,editing);
+    updateTransformControls(editing?geometry.get(current()?.id):null);
   }
 
   function queue() {
@@ -3046,53 +3121,140 @@ function createLayerEditor() {
     const item=geometry.get(layer.id);
     if(!item)return false;
     const {bounds,x,y,angle,scale}=item;
-    const dx=(point.x-x)/scale,dy=(point.y-y)/scale;
-    const localX=dx*Math.cos(angle)+dy*Math.sin(angle),localY=-dx*Math.sin(angle)+dy*Math.cos(angle);
+    const local=rotateVector((point.x-x)/scale,(point.y-y)/scale,-angle);
     const margin=10;
-    return localX>=bounds.x-margin&&localX<=bounds.x+bounds.w+margin&&localY>=bounds.y-margin&&localY<=bounds.y+bounds.h+margin;
+    return local.x>=bounds.x-margin&&local.x<=bounds.x+bounds.w+margin&&local.y>=bounds.y-margin&&local.y<=bounds.y+bounds.h+margin;
   }
 
-  function syncPosition(layer) {
+  const transformKeys=['x','y','angle','stretchX','stretchY'];
+  const tenth=value=>Math.round(value*10)/10;
+
+  function syncTransform(layer) {
     const panel=byId('panel-'+layer.type);
-    panel.querySelector('[data-field=x]').value=layer.x;
-    panel.querySelector('[data-field=y]').value=layer.y;
+    for(const key of transformKeys)panel.querySelector('[data-field='+key+']').value=layer[key];
   }
 
-  overlay.addEventListener('pointerdown',event=>{
+  function positionFromOffset(state,offset) {
+    return {
+      x:tenth(limit(state.original.x+offset.x*100/overlay.width,-100,200)),
+      y:tenth(limit(state.original.y+offset.y*100/overlay.height,-100,200))
+    };
+  }
+
+  function moveLayer(state,dx,dy,event) {
+    const threshold=6*overlay.width/canvasRect().width;
+    const correctionX=overlay.width/2-state.center.x-dx,correctionY=overlay.height/2-state.center.y-dy;
+    state.snapX=!event.altKey&&Math.abs(correctionX)<=threshold;
+    state.snapY=!event.altKey&&Math.abs(correctionY)<=threshold;
+    return positionFromOffset(state,{x:dx+(state.snapX?correctionX:0),y:dy+(state.snapY?correctionY:0)});
+  }
+
+  function rotateLayer(state,point,event) {
+    const {center,item,original}=state;
+    const startAngle=Math.atan2(state.point.y-center.y,state.point.x-center.x);
+    const pointerAngle=Math.atan2(point.y-center.y,point.x-center.x);
+    let degrees=original.angle+(pointerAngle-startAngle)*180/Math.PI;
+    if(event.shiftKey)degrees=Math.round(degrees/15)*15;
+    degrees=tenth(((degrees+180)%360+360)%360-180);
+    const rotated=rotateVector(item.x-center.x,item.y-center.y,(degrees-original.angle)*Math.PI/180);
+    return {
+      ...positionFromOffset(state,{x:center.x+rotated.x-item.x,y:center.y+rotated.y-item.y}),
+      angle:degrees
+    };
+  }
+
+  function resizeLayer(state,dx,dy,event) {
+    const {item,original,grip}=state,{bounds,scale,angle}=item;
+    const [handleX,handleY]=grip;
+    const local=rotateVector(dx/scale,dy/scale,-angle);
+    const width=handleX*bounds.w,height=handleY*bounds.h;
+    let ratioX=1,ratioY=1;
+    if(handleX&&handleY&&!event.shiftKey){
+      // Project onto the opposite corner's diagonal in the layer's axes.
+      const ratio=1+(local.x*width+local.y*height)/(width*width+height*height);
+      ratioX=ratioY=limit(ratio,minStretch/Math.min(original.stretchX,original.stretchY),maxStretch/Math.max(original.stretchX,original.stretchY));
+    }else{
+      if(handleX)ratioX=limit(1+local.x/width,minStretch/original.stretchX,maxStretch/original.stretchX);
+      if(handleY)ratioY=limit(1+local.y/height,minStretch/original.stretchY,maxStretch/original.stretchY);
+    }
+    const stretchX=tenth(original.stretchX*ratioX),stretchY=tenth(original.stretchY*ratioY);
+    const anchorX=bounds.x+bounds.w*(1-handleX)/2;
+    const anchorY=bounds.y+bounds.h*(1-handleY)/2;
+    const offset=rotateVector(anchorX*(1-stretchX/original.stretchX)*scale,anchorY*(1-stretchY/original.stretchY)*scale,angle);
+    return {...positionFromOffset(state,offset),stretchX,stretchY};
+  }
+
+  function finishDrag(cancel=false) {
+    if(!drag)return;
+    const state=drag;
+    drag=null;
+    if(stage.hasPointerCapture(state.pointer))stage.releasePointerCapture(state.pointer);
+    if(layers.includes(state.layer)&&transformKeys.some(key=>state.layer[key]!==state.original[key])){
+      if(cancel){
+        Object.assign(state.layer,state.original);
+        if(current()===state.layer)syncTransform(state.layer);
+      }else remember(state.layer,state.original);
+    }
+    queue();
+  }
+
+  stage.addEventListener('pointerdown',event=>{
     if(event.button!==0||drag||activeTab==='gradient')return;
+    const handle=event.target.closest('.layer-handle');
+    if(!handle&&event.target!==overlay)return;
     const point=pointerPosition(event);
-    if(point.x<0||point.x>overlay.width||point.y<0||point.y>overlay.height)return;
-    const layer=layers.findLast(item=>item.type===activeTab&&hits(item,point));
-    if(!layer)return;
-    selected[activeTab]=layer.id;
-    refresh(activeTab);queue();
+    const inside=point.x>=0&&point.x<=overlay.width&&point.y>=0&&point.y<=overlay.height;
+    const layer=handle?current():inside?layers.findLast(item=>item.type===activeTab&&hits(item,point)):null;
+    const item=geometry.get(layer?.id);
+    if(!item)return;
+    if(current()!==layer){
+      selected[activeTab]=layer.id;refresh(activeTab);queue();
+    }
+    event.preventDefault();
     overlay.focus({preventScroll:true});
-    overlay.setPointerCapture(event.pointerId);
-    drag={pointer:event.pointerId,layer,point,x:layer.x,y:layer.y,changed:false};
+    stage.setPointerCapture(event.pointerId);
+    const grip=handle?.dataset.grip;
+    drag={
+      pointer:event.pointerId,layer,point,item,center:visualCenter(item),
+      original:Object.fromEntries(transformKeys.map(key=>[key,layer[key]])),
+      mode:!handle?'move':grip==='rotate'?'rotate':'resize',
+      grip:grips[Number(grip)],started:false,snapX:false,snapY:false
+    };
   });
-  overlay.addEventListener('pointermove',event=>{
+  stage.addEventListener('pointermove',event=>{
     if(!drag||drag.pointer!==event.pointerId)return;
-    const next=pointerPosition(event);
-    const dx=(next.x-drag.point.x)*100/overlay.width,dy=(next.y-drag.point.y)*100/overlay.height;
-    if(!drag.changed&&Math.hypot(dx,dy)<.2)return;
-    if(!drag.changed){remember();drag.changed=true;}
-    drag.layer.x=Math.round(limit(drag.x+dx,-100,200)*10)/10;
-    drag.layer.y=Math.round(limit(drag.y+dy,-100,200)*10)/10;
-    syncPosition(drag.layer);queue();
+    const point=pointerPosition(event),dx=point.x-drag.point.x,dy=point.y-drag.point.y;
+    if(!drag.started&&Math.hypot(dx,dy)*canvasRect().width/overlay.width<2)return;
+    drag.started=true;
+    let values;
+    if(drag.mode==='rotate')values=rotateLayer(drag,point,event);
+    else if(drag.mode==='resize')values=resizeLayer(drag,dx,dy,event);
+    else values=moveLayer(drag,dx,dy,event);
+    Object.assign(drag.layer,values);
+    if(current()===drag.layer)syncTransform(drag.layer);
+    queue();
   });
-  overlay.addEventListener('lostpointercapture',event=>{if(drag?.pointer===event.pointerId)drag=null;});
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    stage.addEventListener(type,event=>{if(drag?.pointer===event.pointerId)finishDrag(type==='pointercancel');});
+  }
+  stage.addEventListener('keydown',event=>{
+    if(drag&&event.key==='Escape'){
+      event.preventDefault();finishDrag(true);
+    }
+  });
   overlay.addEventListener('keydown',event=>{
     const layer=current(),direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
-    if(!direction||!layer?.visible)return;
+    if(!direction||!layer?.visible||drag)return;
     event.preventDefault();
     if(!event.repeat)remember();
     const step=event.shiftKey?2:.2;
     layer.x=Math.round(limit(layer.x+direction[0]*step,-100,200)*10)/10;
     layer.y=Math.round(limit(layer.y+direction[1]*step,-100,200)*10)/10;
-    syncPosition(layer);queue();
+    syncTransform(layer);queue();
   });
 
   function selectTab(type) {
+    finishDrag();
     closeSelect();activeTab=type;
     for(const name of tabs){
       const selected=name===type,tab=byId('tab-'+name);
