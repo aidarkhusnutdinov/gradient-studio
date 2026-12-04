@@ -53,6 +53,14 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .editor-tabs button{flex:1;background:transparent;border-color:transparent}
 .editor-tabs button[aria-selected=true]{background:#403a30;border-color:#74654e;color:var(--accent)}
 .editor-panel{display:grid;gap:12px;min-width:0}
+header{height:auto;min-height:52px;padding-block:6px}
+.header-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.project-actions{display:flex;gap:6px}
+#project-status{display:block;padding:7px 24px;text-align:right;color:var(--muted);font-size:12px}
+#project-status:empty{display:none}
+@media(min-width:830px) and (max-height:780px){header{min-height:48px}}
+@media(max-width:829px){header{min-height:62px;padding-block:12px}}
+@media(max-width:650px){.header-actions{flex:1 0 100%;justify-content:space-between}.project-actions{flex:1 0 100%;justify-content:flex-end;order:1}#project-status{padding-inline:16px}}
 .editor-panel[hidden],.layer-editor [hidden],#overlay[hidden],.stage [hidden]{display:none}
 .stage{position:relative}
 .stage #overlay{position:absolute;inset:0;pointer-events:none}
@@ -102,7 +110,8 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 </style>
 </head>
 <body class="single-mode">
-<header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
+<header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
+<output id="project-status" role="status"></output>
 <main>
 <figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div></figure>
 <div class="workbench">
@@ -1460,15 +1469,15 @@ function buildPanel(slot) {
   const imageOption=document.createElement('option');imageOption.value='image';imageOption.textContent='Изображение';imageOption.disabled=true;byId(slot+'-shape').append(imageOption);
   const customOption=document.createElement('option');customOption.value='custom';customOption.textContent='Свое изображение';customOption.hidden=true;customOption.disabled=true;byId(slot+'-preset').append(customOption);
   byId(slot+'-upload').addEventListener('click',()=>byId(slot+'-file').click());
-  byId(slot+'-file').addEventListener('change',()=>loadUpload(slot));
+  byId(slot+'-file').addEventListener('change',()=>trackSourceImport(()=>loadUpload(slot)));
   byId(slot+'-ai').addEventListener('click',()=>byId(slot+'-ai-file').click());
-  byId(slot+'-ai-file').addEventListener('change',()=>loadInspiredImport(slot));
+  byId(slot+'-ai-file').addEventListener('change',()=>trackSourceImport(()=>loadInspiredImport(slot)));
   byId(slot+'-export-preset').addEventListener('click',()=>exportPresetFile(slot));
   byId(slot+'-keep-preset').addEventListener('click',()=>saveCurrentPreset(slot));
   byId(slot+'-import-preset').addEventListener('click',()=>byId(slot+'-preset-file').click());
-  byId(slot+'-preset-file').addEventListener('change',()=>importPresetFile(slot));
+  byId(slot+'-preset-file').addEventListener('change',()=>trackSourceImport(()=>importPresetFile(slot)));
   byId(slot+'-smart').addEventListener('click',()=>byId(slot+'-smart-file').click());
-  byId(slot+'-smart-file').addEventListener('change',()=>loadSmartImport(slot));
+  byId(slot+'-smart-file').addEventListener('change',()=>trackSourceImport(()=>loadSmartImport(slot)));
   byId(slot+'-crop').addEventListener('click',async()=>{
     const upload=uploads[slot],format=byId('format').value;
     const crop=await requestCrop(upload.source,format,upload.crops[format]);
@@ -1728,15 +1737,19 @@ async function save() {
     await layerEditor.render(output,stack);
     const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
     if(!blob) throw new Error('PNG encoding failed');
-    const url=URL.createObjectURL(blob),link=document.createElement('a');
     const cross=settings.cross;
-    link.href=url;
-    link.download='gradient-'+settings.presetKey+'-'+settings.seed+(cross?'-x-'+cross.second.presetKey+'-'+cross.second.seed+'-mix'+Math.round(cross.amount*100)+'-mut'+Math.round(cross.mutation*100)+'-'+cross.seed:'')+'.png';
-    document.body.append(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);status.textContent='PNG передан браузеру';
+    const name='gradient-'+settings.presetKey+'-'+settings.seed+(cross?'-x-'+cross.second.presetKey+'-'+cross.second.seed+'-mix'+Math.round(cross.amount*100)+'-mut'+Math.round(cross.mutation*100)+'-'+cross.seed:'')+'.png';
+    downloadFile(blob,name);status.textContent='PNG передан браузеру';
   } catch(error) {
     console.error(error);status.textContent='Не удалось создать PNG';
   } finally {button.disabled=false;}
+}
+
+function downloadFile(blob,name) {
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=name;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 
 function imageParent() {
@@ -2508,10 +2521,13 @@ function snapshotPreset(slot) {
   if(s.shape!=='extracted'||!s.preset.smart)throw Error('Выберите пресет, созданный из изображения.');
   return cleanFilePreset({...s.preset,colors:[...s.colors],values:{...Object.fromEntries(controls.map(([k])=>[k,s[k]])),seed:s.seed}});
 }
-function installFilePreset(slot,p,keep=false) {
-  p=cleanFilePreset(p);
-  const key='smart-'+Date.now().toString(36)+'-'+freshSeed().toString(36);presets[key]=p;
+function registerSmartPreset(p,key='smart-'+Date.now().toString(36)+'-'+freshSeed().toString(36)) {
+  presets[key]=p;
   for(const target of ['a','b']){const option=document.createElement('option');option.value=key;option.textContent=p.name;byId(target+'-preset').append(option);}
+  return key;
+}
+function installFilePreset(slot,p,keep=false) {
+  const key=registerSmartPreset(cleanFilePreset(p));
   let saved=true;
   if(keep){savedSmartKeys.add(key);saved=saveSmartPresets();if(!saved)savedSmartKeys.delete(key);}
   setParent(slot,key);return {key,saved};
@@ -2529,9 +2545,8 @@ function presetFileDocument(slot) {return {kind:'gradient-studio-preset',version
 function exportPresetFile(slot) {
   try {
     const data=presetFileDocument(slot),blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
-    a.download=(data.preset.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').slice(0,80)||'gradient-preset')+'.json';
-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const name=(data.preset.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').slice(0,80)||'gradient-preset')+'.json';
+    downloadFile(blob,name);
   }catch(error){status.textContent=error.message;}
 }
 function parsePresetFile(text) {
@@ -2738,8 +2753,7 @@ function createLayerEditor() {
         if(action==='copy'){
           addLayer(type,{...layer,x:limit(layer.x+4,-100,200),y:limit(layer.y+4,-100,200)});
         } else if(action==='delete'){
-          layers.splice(index,1);
-          selected[type]=layers.findLast(item=>item.type===type)?.id??null;
+          removeLayer(layer);
         } else if(action==='visibility'){
           layer.visible=!layer.visible;
         } else {
@@ -2750,7 +2764,7 @@ function createLayerEditor() {
       }
     });
 
-    panel.querySelector('[data-photo]')?.addEventListener('change',async event=>{
+    panel.querySelector('[data-photo]')?.addEventListener('change',event=>trackSourceImport(async ()=>{
       const input=event.target,file=input.files[0],targetId=replaceId;
       if(!file)return;
       input.value='';
@@ -2771,7 +2785,7 @@ function createLayerEditor() {
         } else addLayer(type,{source,name:file.name});
         notice.textContent='';
       } catch(error){notice.textContent=error.message;}
-    });
+    }));
   }
 
   function limit(value,min,max) {return Math.min(max,Math.max(min,value));}
@@ -2804,6 +2818,11 @@ function createLayerEditor() {
     const layer={...defaults[type],...overrides,id:++serial};
     layers.push(layer);selected[type]=layer.id;
     refresh(type);queue();
+  }
+
+  function removeLayer(layer) {
+    layers.splice(layers.indexOf(layer),1);
+    selected[layer.type]=layers.findLast(item=>item.type===layer.type)?.id??null;
   }
 
   function refreshOptions(type) {
@@ -3290,6 +3309,16 @@ function createLayerEditor() {
     layer.y=Math.round(limit(layer.y+direction[1]*step,-100,200)*10)/10;
     syncTransform(layer);queue();
   });
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Backspace'||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.isComposing||
+        activeTab!=='text'||drag||projectOperation==='open'||event.target.closest('input,textarea,select,[contenteditable]')||
+        document.querySelector('dialog[open]'))return;
+    const layer=current('text');
+    if(!layer)return;
+    event.preventDefault();
+    if(event.repeat)return;
+    remember();removeLayer(layer);refresh('text');queue();
+  });
 
   function selectTab(type) {
     finishDrag();
@@ -3319,11 +3348,63 @@ function createLayerEditor() {
   const observer=new ResizeObserver(queue);
   observer.observe(canvas);
 
+  function readProject(state,imageAt) {
+    if(!tabs.includes(state?.activeTab)||!Array.isArray(state.layers)||!state.selected)throw invalidProject();
+    const byId=new Map();
+    const stack=state.layers.map(item=>{
+      const {id,type}=item??{};
+      if(!['text','photo'].includes(type)||!Number.isSafeInteger(id)||id<1||byId.has(id)||typeof item.visible!=='boolean')throw invalidProject();
+      const layer={id,type,visible:item.visible};
+      for(const [,group] of fields[type]){
+        for(const [key,,kind,minOrMax] of group){
+          const value=item[key];
+          const valid=Array.isArray(kind)?kind.some(([choice])=>choice===value)
+            :kind==='check'?typeof value==='boolean'
+            :kind==='color'?projectColor(value):projectNumber(value,kind,minOrMax);
+          if(!valid)throw invalidProject();
+          layer[key]=value;
+        }
+      }
+      if(type==='text'){
+        if(typeof item.text!=='string')throw invalidProject();
+        layer.text=item.text;
+      }else{
+        if(typeof item.name!=='string')throw invalidProject();
+        layer.name=item.name;
+        layer.source=imageAt(item.image);
+      }
+      byId.set(id,layer);
+      return layer;
+    });
+    const selection={text:state.selected.text,photo:state.selected.photo};
+    for(const [type,id] of Object.entries(selection)){
+      if(id!==null&&byId.get(id)?.type!==type)throw invalidProject();
+    }
+    return {activeTab:state.activeTab,layers:stack,selected:selection};
+  }
+
   return {
     compose,
     handlesUndo:()=>activeTab!=='gradient',
     undo,
     snapshot:()=>layers.filter(layer=>layer.visible).map(layer=>({...layer})),
+    snapshotProject:imageIndex=>({
+      activeTab,selected:{...selected},
+      layers:layers.map(({source,...layer})=>source?{...layer,image:imageIndex(source)}:layer)
+    }),
+    readProject,
+    restoreProject(state){
+      finishDrag();
+      layers=state.layers;
+      serial=layers.reduce((max,layer)=>Math.max(max,layer.id),0);
+      Object.assign(selected,state.selected);
+      history.length=0;
+      for(const type of ['text','photo']){
+        byId('panel-'+type).querySelector('.layer-note').textContent='';
+        refresh(type);
+      }
+      selectTab(state.activeTab);
+    },
     async render(target,stack){
       await Promise.all(stack.filter(layer=>layer.type==='text').map(loadLayerFont));
       paint(target,stack);
@@ -3403,6 +3484,191 @@ function enableNumberDragging() {
   }
 }
 
+const projectKind='gradient-studio-project';
+const projectSlots=['a','b'];
+const projectMixFields=['cross-amount','mutation','mix-seed'];
+const projectRandomFields=['full-random-shapes',...projectSlots.flatMap(slot=>['preset','shape','colors'].map(key=>slot+'-random-'+key))];
+const projectStatus=byId('project-status');
+let projectOperation=null,pendingSourceImports=0;
+
+function updateProjectButtons() {
+  const busy=!!projectOperation||pendingSourceImports>0;
+  for(const id of ['save-project','open-project'])byId(id).disabled=busy;
+}
+
+async function trackSourceImport(action) {
+  pendingSourceImports++;updateProjectButtons();
+  try {await action();}
+  finally {pendingSourceImports--;updateProjectButtons();}
+}
+
+function snapshotProject() {
+  const images=[],imageIndices=new Map();
+  function imageIndex(source) {
+    if(!imageIndices.has(source)){
+      const data=source.toDataURL('image/png');
+      if(!data.startsWith('data:image/png;base64,'))throw Error('Не удалось сохранить изображение в проекте.');
+      imageIndices.set(source,images.push(data)-1);
+    }
+    return imageIndices.get(source);
+  }
+  const gradients=Object.fromEntries(projectSlots.map(slot=>{
+    const {geometry,...settings}=parents[slot],preset=presets[settings.key],upload=uploads[slot];
+    return [slot,{
+      settings,
+      geometry:geometry?.smart?cleanFilePreset(geometry):null,
+      preset:preset?.smart?cleanFilePreset(preset):null,
+      upload:upload?{name:upload.name,crops:upload.crops,image:imageIndex(upload.source)}:null
+    }];
+  }));
+  return {
+    kind:projectKind,version:1,format:currentFormat,gradients,
+    cross:byId('cross-enabled').checked,
+    mix:Object.fromEntries(projectMixFields.map(id=>[id,byId(id).valueAsNumber])),
+    random:Object.fromEntries(projectRandomFields.map(id=>[id,byId(id).checked])),
+    editor:layerEditor.snapshotProject(imageIndex),images
+  };
+}
+
+function invalidProject() {return Error('В файле проекта есть некорректные настройки.');}
+
+function projectNumber(value,min,max) {
+  return Number.isFinite(value)&&value>=min&&value<=max;
+}
+
+function projectColor(value) {
+  return typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value);
+}
+
+function readProjectGradient(entry,imageAt) {
+  const raw=entry?.settings;
+  if(!raw||typeof raw.key!=='string'||!Number.isInteger(raw.seed)||!projectNumber(raw.seed,0,4294967295)||
+      !Array.isArray(raw.colors)||raw.colors.length!==5||!raw.colors.every(projectColor))throw invalidProject();
+  const isImage=raw.key==='custom';
+  const preset=entry.preset===null?null:cleanFilePreset(entry.preset);
+  const geometry=entry.geometry===null?null:cleanFilePreset(entry.geometry);
+  const hasBuiltIn=Object.hasOwn(presets,raw.key)&&!presets[raw.key].smart;
+  if(preset?!/^smart-[a-z0-9-]+$/.test(raw.key):!isImage&&!hasBuiltIn)throw invalidProject();
+  if(isImage?raw.shape!=='image'||!entry.upload:!shapes.some(([shape])=>shape===raw.shape))throw invalidProject();
+  if(raw.shape==='extracted'&&!preset&&!geometry)throw invalidProject();
+  const settings={key:raw.key,shape:raw.shape,seed:raw.seed,colors:raw.colors};
+  if(geometry)settings.geometry=geometry;
+  for(const [id,,min,max] of controls){
+    if(!Number.isInteger(raw[id])||!projectNumber(raw[id],min,max))throw invalidProject();
+    settings[id]=raw[id];
+  }
+  let upload=null;
+  if(entry.upload!==null){
+    const {name,crops,image}=entry.upload??{};
+    if(typeof name!=='string'||!crops||typeof crops!=='object'||Array.isArray(crops))throw invalidProject();
+    const cleanCrops={};
+    for(const [format,crop] of Object.entries(crops)){
+      if(!Object.hasOwn(sizes,format)||!crop)throw invalidProject();
+      const {x,y,w,h}=crop;
+      if(!projectNumber(x,0,1)||!projectNumber(y,0,1)||!projectNumber(w,Number.EPSILON,1)||
+          !projectNumber(h,Number.EPSILON,1)||x+w>1+1e-8||y+h>1+1e-8)throw invalidProject();
+      cleanCrops[format]={x,y,w,h};
+    }
+    upload={name,crops:cleanCrops,source:imageAt(image)};
+  }
+  return {settings,preset,upload};
+}
+
+async function readProjectImage(data) {
+  const prefix='data:image/png;base64,';
+  const error=()=>Error('В файле проекта есть повреждённое изображение.');
+  if(typeof data!=='string'||!data.startsWith(prefix))throw error();
+  try {
+    // Check IHDR before giving the image to the browser decoder.
+    const header=atob(data.slice(prefix.length,prefix.length+32));
+    if(header.length!==24||header.slice(0,8)!=='\x89PNG\r\n\x1a\n'||header.slice(12,16)!=='IHDR')throw error();
+    const dimensions=new DataView(Uint8Array.from(header,char=>char.charCodeAt(0)).buffer);
+    const width=dimensions.getUint32(16),height=dimensions.getUint32(20);
+    if(!projectNumber(width,1,4096)||!projectNumber(height,1,4096))throw error();
+    const image=new Image();image.src=data;
+    await image.decode();
+    if(image.naturalWidth!==width||image.naturalHeight!==height)throw error();
+    const source=document.createElement('canvas');source.width=width;source.height=height;
+    source.getContext('2d').drawImage(image,0,0);
+    return source;
+  }catch{throw error();}
+}
+
+async function readProject(text) {
+  const data=JSON.parse(text.replace(/^\uFEFF/,''));
+  if(data?.kind!==projectKind)throw Error('Выберите файл проекта Градиентной студии.');
+  if(data.version!==1)throw Error('Эта версия файла проекта не поддерживается.');
+  if(!Object.hasOwn(sizes,data.format)||typeof data.cross!=='boolean'||!Array.isArray(data.images))throw invalidProject();
+  const mix=Object.fromEntries(projectMixFields.map(id=>{
+    const input=byId(id),value=data.mix?.[id];
+    if(!Number.isInteger(value)||!projectNumber(value,Number(input.min),Number(input.max)))throw invalidProject();
+    return [id,value];
+  }));
+  const random=Object.fromEntries(projectRandomFields.map(id=>{
+    const value=data.random?.[id];
+    if(typeof value!=='boolean')throw invalidProject();
+    return [id,value];
+  }));
+  const images=[];
+  function imageAt(index) {
+    if(!Number.isInteger(index)||!images[index])throw invalidProject();
+    return images[index];
+  }
+  for(const image of data.images)images.push(await readProjectImage(image));
+  const gradients=Object.fromEntries(projectSlots.map(slot=>[slot,readProjectGradient(data.gradients?.[slot],imageAt)]));
+  return {format:data.format,cross:data.cross,mix,random,gradients,editor:layerEditor.readProject(data.editor,imageAt)};
+}
+
+function applyProject(project) {
+  closeSelect();
+  for(const slot of projectSlots){
+    const {settings,preset,upload}=project.gradients[slot];
+    if(preset){
+      const existing=presets[settings.key];
+      if(!existing)registerSmartPreset(preset,settings.key);
+      else if(JSON.stringify(cleanFilePreset(existing))!==JSON.stringify(preset))settings.key=registerSmartPreset(preset);
+    }
+    parents[slot]=settings;uploads[slot]=upload;
+  }
+  currentFormat=project.format;byId('format').value=currentFormat;
+  byId('cross-enabled').checked=project.cross;
+  for(const [id,value] of Object.entries(project.mix))byId(id).value=value;
+  for(const [id,value] of Object.entries(project.random))byId(id).checked=value;
+  generationHistory.length=0;byId('undo').disabled=true;
+  layerEditor.restoreProject(project.editor);
+  schedule();
+}
+
+async function saveProject() {
+  if(projectOperation||pendingSourceImports)return;
+  projectOperation='save';updateProjectButtons();
+  projectStatus.textContent='Готовлю файл проекта…';
+  try {
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const data=snapshotProject();
+    const blob=new Blob([JSON.stringify(data)],{type:'application/json;charset=utf-8'});
+    downloadFile(blob,'gradient-project-'+data.gradients.a.settings.seed+'.json');
+    projectStatus.textContent='Файл проекта передан браузеру.';
+  }catch(error){
+    console.error(error);projectStatus.textContent='Не удалось сохранить файл проекта.';
+  }finally{projectOperation=null;updateProjectButtons();}
+}
+
+async function openProject() {
+  const input=byId('project-file'),file=input.files[0];input.value='';
+  if(!file||projectOperation||pendingSourceImports)return;
+  projectOperation='open';updateProjectButtons();
+  const editor=document.querySelector('main');editor.inert=true;
+  projectStatus.textContent='Открываю проект…';
+  try {
+    const project=await readProject(await file.text());
+    applyProject(project);
+    projectStatus.textContent='Проект открыт.';
+  }catch(error){
+    projectStatus.textContent=error instanceof SyntaxError?'Не удалось прочитать JSON-файл проекта.':error.message;
+  }finally{editor.inert=false;projectOperation=null;updateProjectButtons();}
+}
+
 restoreSmartPresets();
 
 buildPanel('a');buildPanel('b');
@@ -3420,6 +3686,9 @@ bindSeedField(byId('mix-seed'),null,()=>14721);
 byId('format').addEventListener('change',changeFormat);
 byId('random-all').addEventListener('click',fullRandom);
 byId('save').addEventListener('click',save);
+byId('save-project').addEventListener('click',saveProject);
+byId('open-project').addEventListener('click',()=>byId('project-file').click());
+byId('project-file').addEventListener('change',openProject);
 byId('cross-enabled').checked=false;
 schedule();
 
