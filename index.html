@@ -2585,6 +2585,7 @@ function createLayerEditor() {
   const fontStacks={
     'OSerif':'"OSerif", "Noto Serif", Georgia, serif',
     'Noto Serif':'"Noto Serif", Georgia, serif',
+    'Times New Roman':'"Times New Roman", "Liberation Serif", Times, serif',
     'Fira Sans':'"Fira Sans", sans-serif',
     'Fira Code':'"Fira Code", monospace',
     'Caveat':'"Caveat", cursive'
@@ -2812,6 +2813,11 @@ function createLayerEditor() {
       (layer.visible?'':'○ ')+(type==='text'?layer.text.trim().split('\n')[0].slice(0,48)||'Текст без названия':layer.name),layer.id
     )));
     if(!options.length)select.add(new Option('Слоёв пока нет',''));
+    else if(type==='text'&&selected.text===null){
+      const placeholder=new Option('Выберите текстовый слой','');
+      placeholder.disabled=true;
+      select.add(placeholder,0);
+    }
     select.disabled=!options.length;
     select.value=selected[type]??'';
   }
@@ -2819,7 +2825,7 @@ function createLayerEditor() {
   function refresh(type) {
     const panel=byId('panel-'+type),layer=current(type),index=layers.indexOf(layer);
     refreshOptions(type);
-    panel.querySelector('[data-empty]').hidden=!!layer;
+    panel.querySelector('[data-empty]').hidden=!!layer||(type==='text'&&layers.some(item=>item.type==='text'));
     panel.querySelector('[data-layer-actions]').hidden=!layer;
     panel.querySelector('.layer-fields').hidden=!layer;
     if(layer){
@@ -3229,7 +3235,14 @@ function createLayerEditor() {
     const inside=point.x>=0&&point.x<=overlay.width&&point.y>=0&&point.y<=overlay.height;
     const layer=handle||rotate?current():inside?layers.findLast(item=>item.type===activeTab&&hits(item,point)):null;
     const item=geometry.get(layer?.id);
-    if(!item)return;
+    if(!item){
+      if(activeTab==='text'&&inside&&selected.text!==null){
+        overlay.focus({preventScroll:true});
+        selected.text=null;
+        refresh('text');queue();
+      }
+      return;
+    }
     if(current()!==layer){
       selected[activeTab]=layer.id;refresh(activeTab);queue();
     }
