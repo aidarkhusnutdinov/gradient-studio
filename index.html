@@ -92,6 +92,10 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .layer-grid .layer-wide{grid-column:span 2}
 .layer-editor textarea{display:block;width:100%;margin-top:5px;min-height:92px;resize:vertical;font:inherit;line-height:1.45;color:var(--ink);background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:9px}
 .layer-grid input[type=number],.layer-grid select{min-height:30px}
+input[type=number]{appearance:textfield;touch-action:none;cursor:ns-resize}
+input[type=number]:focus{cursor:text}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{appearance:none;margin:0}
+body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-select:none}
 .layer-template{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
 .layer-template input{flex:1;min-width:130px}
 @media(max-width:519px){.layer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layer-actions button,.template-actions button{padding-inline:7px}}
@@ -1385,6 +1389,20 @@ function newParent(key) {
   return {key,seed:preset.seed,shape:preset.shape,colors:[...preset.colors],...preset.values};
 }
 
+function bindSeedField(input,update,restore) {
+  function commit(event) {
+    if(input.validity.valid&&Number.isInteger(input.valueAsNumber)){
+      update?.(input.valueAsNumber);
+    }else if(event.type==='change')input.value=restore();
+    else return;
+    schedule();
+  }
+  input.addEventListener('change',commit);
+  input.addEventListener('input',event=>{
+    if(input.hasAttribute('data-number-dragging'))commit(event);
+  });
+}
+
 function parentSettings(slot) {
   const parent=parents[slot];
   const format=byId('format').value;
@@ -1478,11 +1496,7 @@ function buildPanel(slot) {
   for(const [direction,step] of [['previous',-1],['next',1]])byId(slot+'-'+direction).addEventListener('click',()=>stepPreset(slot,step));
   byId(slot+'-preset').addEventListener('change',event=>setParent(slot,event.target.value));
   byId(slot+'-shape').addEventListener('change',event=>{parents[slot].shape=event.target.value;schedule();});
-  byId(slot+'-seed').addEventListener('change',event=>{
-    if(event.target.validity.valid && Number.isInteger(event.target.valueAsNumber)) {
-      parents[slot].seed=event.target.valueAsNumber;schedule();
-    } else event.target.value=parents[slot].seed;
-  });
+  bindSeedField(byId(slot+'-seed'),value=>{parents[slot].seed=value;},()=>parents[slot].seed);
   byId(slot+'-reset').addEventListener('click',()=>setParent(slot,parents[slot].key));
   byId(slot+'-random').addEventListener('click',()=>randomizeParent(slot));
 }
@@ -2660,7 +2674,8 @@ function createLayerEditor() {
       fields[type].map(([title,items,open])=>'<details'+(open?' open':'')+'><summary>'+title+'</summary><div class="layer-grid">'+items.map(fieldMarkup).join('')+'</div></details>').join('')+
       (isText?'<p class="layer-caption" data-font-note hidden>В OSerif кириллица набирается гарнитурой Noto Serif.</p>':'')+
       '<p class="layer-caption">Тяните за угол рамки, чтобы изменить размер, или чуть снаружи угла, чтобы повернуть слой. Боковые ручки растягивают слой по одной оси. Shift при повороте задаёт шаг 15°, а при изменении размера углом позволяет менять ширину и высоту отдельно.</p>'+
-      '<p class="layer-caption">Рядом с серединой холста слой сам выравнивается по центральным линиям. Удерживайте Alt (⌥ Option на Mac) при перемещении, чтобы двигать слой свободно.</p></div>'+
+      '<p class="layer-caption">Рядом с серединой холста слой сам выравнивается по центральным линиям. Удерживайте Alt (⌥ Option на Mac) при перемещении, чтобы двигать слой свободно.</p>'+
+      '<p class="layer-caption">Потяните числовое поле вверх или вниз, чтобы изменить значение.</p></div>'+
       (isText?'<section class="layer-template" aria-label="Шаблоны текста"><h2>Шаблоны текста</h2>'+
       '<div class="template-actions"><input type="text" data-template-name aria-label="Название шаблона" placeholder="Название шаблона" maxlength="80"><button type="button" data-action="save-template">Сохранить</button></div>'+
       '<div class="template-actions"><select data-template aria-label="Сохранённые шаблоны"></select><button type="button" data-action="apply-template" title="Заменить текстовые слои слоями из шаблона">Применить</button><button type="button" data-action="delete-template">Удалить шаблон</button></div></section>':'')+
@@ -2668,6 +2683,9 @@ function createLayerEditor() {
 
     let fieldTransaction=null,replaceId=null;
     panel.addEventListener('focusin',()=>{fieldTransaction=null;});
+    panel.addEventListener('pointerdown',event=>{
+      if(event.target.type==='number')fieldTransaction=null;
+    });
     panel.addEventListener('change',event=>{
       if(event.target.matches('[data-layer]')){
         selected[type]=Number(event.target.value)||null;
@@ -3300,11 +3318,84 @@ function createLayerEditor() {
   };
 }
 
+function enableNumberDragging() {
+  const selector='input[type=number]';
+  const pixelsPerStep=4;
+  let drag=null,suppressClickOn=null;
+  for(const input of document.querySelectorAll(selector)){
+    input.title='Потяните поле вверх или вниз, чтобы изменить число';
+  }
+
+  document.addEventListener('pointerdown',event=>{
+    if(drag||!event.isPrimary||event.button!==0)return;
+    suppressClickOn=null;
+    const input=event.target;
+    if(!input.matches(selector)||input.disabled||input.readOnly)return;
+    const min=Number(input.min),max=Number(input.max),step=Number(input.step)||1;
+    const value=Number.isFinite(input.valueAsNumber)?input.valueAsNumber:limitNumber(0,min,max);
+    drag={
+      input,pointer:event.pointerId,x:event.clientX,y:event.clientY,min,max,step,
+      index:Math.round((value-min)/step),stride:Math.max(1,Math.round(1/step)),
+      precision:input.step.split('.')[1]?.length||0,active:false,changed:false
+    };
+  });
+
+  document.addEventListener('pointermove',event=>{
+    if(drag?.pointer!==event.pointerId)return;
+    const {input,x,y,min,max,step,index,stride,precision}=drag;
+    const dy=y-event.clientY;
+    if(!drag.active){
+      const dx=event.clientX-x;
+      if(Math.abs(dx)>=pixelsPerStep&&Math.abs(dx)>Math.abs(dy)){drag=null;return;}
+      if(Math.abs(dy)<pixelsPerStep)return;
+      drag.active=true;
+      if(event.pointerType==='mouse')input.setPointerCapture(event.pointerId);
+      input.setAttribute('data-number-dragging','');
+      document.body.classList.add('number-dragging');
+    }
+    event.preventDefault();
+    const ticks=Math.trunc(dy/pixelsPerStep);
+    const value=Number(limitNumber(min+(index+ticks*stride)*step,min,max).toFixed(precision));
+    if(value===input.valueAsNumber)return;
+    input.value=String(value);
+    drag.changed=true;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+
+  function finish(event) {
+    if(drag?.pointer!==event.pointerId)return;
+    const {input,active,changed}=drag;
+    drag=null;
+    if(!active)return;
+    event.preventDefault();
+    suppressClickOn=input;
+    input.removeAttribute('data-number-dragging');
+    document.body.classList.remove('number-dragging');
+    if(changed)input.dispatchEvent(new Event('change',{bubbles:true}));
+    input.blur();
+  }
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(name,finish);
+  document.addEventListener('click',event=>{
+    if(event.detail&&event.target===suppressClickOn){
+      event.preventDefault();event.stopPropagation();
+    }
+    suppressClickOn=null;
+  },true);
+  document.addEventListener('dragstart',event=>{
+    if(drag?.input===event.target)event.preventDefault();
+  });
+
+  function limitNumber(value,min,max) {
+    return Math.min(max,Math.max(min,value));
+  }
+}
+
 restoreSmartPresets();
 
 buildPanel('a');buildPanel('b');
 for(const select of document.querySelectorAll('select'))enhanceSelect(select);
 const layerEditor=createLayerEditor();
+enableNumberDragging();
 byId('undo').addEventListener('click',undoGeneration);
 const parentLayoutObserver=new ResizeObserver(updateParentLayout);
 parentLayoutObserver.observe(byId('parents'));parentLayoutObserver.observe(byId('parent-b'));
@@ -3312,10 +3403,7 @@ window.addEventListener('resize',updateParentLayout);
 byId('cross-enabled').addEventListener('change',schedule);
 byId('cross-amount').addEventListener('input',schedule);
 byId('mutation').addEventListener('input',schedule);
-byId('mix-seed').addEventListener('change',event=>{
-  if(!event.target.validity.valid || !Number.isInteger(event.target.valueAsNumber)) event.target.value=14721;
-  schedule();
-});
+bindSeedField(byId('mix-seed'),null,()=>14721);
 byId('format').addEventListener('change',changeFormat);
 byId('random-all').addEventListener('click',fullRandom);
 byId('save').addEventListener('click',save);
