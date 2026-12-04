@@ -63,13 +63,14 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .layer-artboard,.layer-frame,.layer-guide{position:absolute}
 .layer-artboard{inset:0 auto auto 0}
 .layer-frame{box-sizing:content-box;border:1px solid var(--accent);box-shadow:0 0 0 1px #26211c,inset 0 0 0 1px #26211c;transform:translate(-50%,-50%) rotate(var(--angle))}
-.layer-handle{position:absolute;display:grid;place-items:center;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none}
+.layer-handle,.layer-rotate-zone{position:absolute;display:grid;place-items:center;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none}
+.layer-handle{z-index:1}
 .layer-handle::after{content:'';box-sizing:border-box;width:10px;height:10px;background:var(--accent);border:1px solid #26211c;border-radius:2px;box-shadow:0 0 0 1px #fff8}
 .layer-handle:hover::after{background:#fff5df}
-.layer-handle[data-grip=rotate]{cursor:grab}
-.layer-handle[data-grip=rotate]:active{cursor:grabbing}
-.layer-handle[data-grip=rotate]::before{content:'';position:absolute;z-index:-1;top:50%;left:50%;width:1px;height:24px;background:var(--accent);box-shadow:0 0 0 1px #26211c;transform-origin:50% 0;transform:translateX(-50%) rotate(var(--stem-angle))}
-.layer-handle[data-grip=rotate]::after{content:'↻';width:21px;height:21px;display:grid;place-items:center;border-radius:50%;font:600 16px/1 system-ui;color:#302719}
+.layer-rotate-zone{width:32px;height:32px;cursor:grab}
+.layer-rotate-zone::after{content:'';width:11px;height:11px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);border-top-left-radius:8px;filter:drop-shadow(0 0 1px #26211c) drop-shadow(0 1px 1px #26211c);transform:rotate(var(--corner))}
+.layer-rotate-zone:hover::after,.layer-rotate-zone:active::after{border-color:#fff5df}
+.layer-rotate-zone:active{cursor:grabbing}
 .layer-guide{z-index:1;background:#9ee2fa;box-shadow:0 0 0 1px #182f3ba0}
 .layer-guide-x{top:0;bottom:0;left:50%;width:1px}
 .layer-guide-y{left:0;right:0;top:50%;height:1px}
@@ -2549,17 +2550,22 @@ function createLayerEditor() {
   const artboard=tools.querySelector('.layer-artboard'),selectionFrame=tools.querySelector('.layer-frame');
   const guideX=tools.querySelector('.layer-guide-x'),guideY=tools.querySelector('.layer-guide-y');
   const grips=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
-  const rotationSides=[[0,-1,0],[0,1,180],[1,0,90],[-1,0,-90]];
-  let rotationSide=rotationSides[0];
   const handles=grips.map(([x,y],index)=>{
     const handle=document.createElement('span');
     handle.className='layer-handle';handle.dataset.grip=index;
     handle.style.left=(x+1)*50+'%';handle.style.top=(y+1)*50+'%';
     return handle;
   });
-  const rotationHandle=document.createElement('span');
-  rotationHandle.className='layer-handle';rotationHandle.dataset.grip='rotate';
-  selectionFrame.append(...handles,rotationHandle);
+  const rotationZones=[[-1,-1,0],[1,-1,90],[1,1,180],[-1,1,270]].map(([x,y,angle],index)=>{
+    const zone=document.createElement('span');
+    zone.className='layer-rotate-zone';zone.dataset.corner=index;
+    zone.title='Повернуть слой';
+    zone.style.left='calc('+((x+1)*50)+'% + '+(x*20)+'px)';
+    zone.style.top='calc('+((y+1)*50)+'% + '+(y*20)+'px)';
+    zone.style.setProperty('--corner',angle+'deg');
+    return zone;
+  });
+  selectionFrame.append(...rotationZones,...handles);
   const layerWidth=1080;
   const minStretch=5,maxStretch=600;
   const fontStacks={
@@ -2653,7 +2659,8 @@ function createLayerEditor() {
       (isText?'<label>Текст слоя<textarea data-field="text" maxlength="4000" spellcheck="false"></textarea></label>':'')+
       fields[type].map(([title,items,open])=>'<details'+(open?' open':'')+'><summary>'+title+'</summary><div class="layer-grid">'+items.map(fieldMarkup).join('')+'</div></details>').join('')+
       (isText?'<p class="layer-caption" data-font-note hidden>В OSerif кириллица набирается гарнитурой Noto Serif.</p>':'')+
-      '<p class="layer-caption">Угловые ручки меняют размер с сохранением пропорций. Боковые растягивают слой, круглая поворачивает. Shift при перетаскивании угла отключает пропорции, при повороте задаёт шаг 15°. Alt отключает привязку к центру.</p></div>'+
+      '<p class="layer-caption">Тяните за угол рамки, чтобы изменить размер, или чуть снаружи угла, чтобы повернуть слой. Боковые ручки растягивают слой по одной оси. Shift при повороте задаёт шаг 15°, а при изменении размера углом позволяет менять ширину и высоту отдельно.</p>'+
+      '<p class="layer-caption">Рядом с серединой холста слой сам выравнивается по центральным линиям. Удерживайте Alt (⌥ Option на Mac) при перемещении, чтобы двигать слой свободно.</p></div>'+
       (isText?'<section class="layer-template" aria-label="Шаблоны текста"><h2>Шаблоны текста</h2>'+
       '<div class="template-actions"><input type="text" data-template-name aria-label="Название шаблона" placeholder="Название шаблона" maxlength="80"><button type="button" data-action="save-template">Сохранить</button></div>'+
       '<div class="template-actions"><select data-template aria-label="Сохранённые шаблоны"></select><button type="button" data-action="apply-template" title="Заменить текстовые слои слоями из шаблона">Применить</button><button type="button" data-action="delete-template">Удалить шаблон</button></div></section>':'')+
@@ -3062,18 +3069,6 @@ function createLayerEditor() {
       width:width+'px',height:height+'px'
     });
     selectionFrame.style.setProperty('--angle',item.angle+'rad');
-    if(drag?.mode!=='rotate'){
-      rotationSide=rotationSides.find(([x,y])=>{
-        const offset=rotateVector(x*(width/2+26),y*(height/2+26),item.angle);
-        const screenX=rect.left+center.x*ratio+offset.x,screenY=rect.top+center.y*ratio+offset.y;
-        return screenX>=stageRect.left+13&&screenX<=stageRect.right-13
-          &&screenY>=stageRect.top+13&&screenY<=stageRect.bottom-13;
-      })||rotationSides[0];
-    }
-    const [handleX,handleY,stemAngle]=rotationSide;
-    rotationHandle.style.left=width/2+handleX*(width/2+26)+'px';
-    rotationHandle.style.top=height/2+handleY*(height/2+26)+'px';
-    rotationHandle.style.setProperty('--stem-angle',stemAngle+'deg');
     const cursors=['ew-resize','nwse-resize','ns-resize','nesw-resize'];
     handles.forEach((handle,index)=>{
       const [x,y]=grips[index],direction=Math.round((Math.atan2(y,x)+item.angle)/(Math.PI/4));
@@ -3151,9 +3146,18 @@ function createLayerEditor() {
 
   function rotateLayer(state,point,event) {
     const {center,item,original}=state;
-    const startAngle=Math.atan2(state.point.y-center.y,state.point.x-center.x);
-    const pointerAngle=Math.atan2(point.y-center.y,point.x-center.x);
-    let degrees=original.angle+(pointerAngle-startAngle)*180/Math.PI;
+    const vector={x:point.x-center.x,y:point.y-center.y},previous=state.rotationVector;
+    const dx=vector.x-previous.x,dy=vector.y-previous.y;
+    const lengthSquared=dx*dx+dy*dy;
+    const closest=lengthSquared?limit(-(previous.x*dx+previous.y*dy)/lengthSquared,0,1):0;
+    const centerDistance=Math.hypot(previous.x+dx*closest,previous.y+dy*closest);
+    // A pointer path through the pivot has no continuous rotation angle.
+    if(centerDistance>state.rotationDeadZone){
+      const cross=previous.x*vector.y-previous.y*vector.x,dot=previous.x*vector.x+previous.y*vector.y;
+      state.rotation+=Math.atan2(cross,dot)*180/Math.PI;
+    }
+    state.rotationVector=vector;
+    let degrees=original.angle+state.rotation;
     if(event.shiftKey)degrees=Math.round(degrees/15)*15;
     degrees=tenth(((degrees+180)%360+360)%360-180);
     const rotated=rotateVector(item.x-center.x,item.y-center.y,(degrees-original.angle)*Math.PI/180);
@@ -3201,10 +3205,11 @@ function createLayerEditor() {
   stage.addEventListener('pointerdown',event=>{
     if(event.button!==0||drag||activeTab==='gradient')return;
     const handle=event.target.closest('.layer-handle');
-    if(!handle&&event.target!==overlay)return;
+    const rotate=event.target.closest('.layer-rotate-zone');
+    if(!handle&&!rotate&&event.target!==overlay)return;
     const point=pointerPosition(event);
     const inside=point.x>=0&&point.x<=overlay.width&&point.y>=0&&point.y<=overlay.height;
-    const layer=handle?current():inside?layers.findLast(item=>item.type===activeTab&&hits(item,point)):null;
+    const layer=handle||rotate?current():inside?layers.findLast(item=>item.type===activeTab&&hits(item,point)):null;
     const item=geometry.get(layer?.id);
     if(!item)return;
     if(current()!==layer){
@@ -3213,12 +3218,14 @@ function createLayerEditor() {
     event.preventDefault();
     overlay.focus({preventScroll:true});
     stage.setPointerCapture(event.pointerId);
-    const grip=handle?.dataset.grip;
+    const center=visualCenter(item);
     drag={
-      pointer:event.pointerId,layer,point,item,center:visualCenter(item),
+      pointer:event.pointerId,layer,point,item,center,
       original:Object.fromEntries(transformKeys.map(key=>[key,layer[key]])),
-      mode:!handle?'move':grip==='rotate'?'rotate':'resize',
-      grip:grips[Number(grip)],started:false,snapX:false,snapY:false
+      mode:rotate?'rotate':handle?'resize':'move',
+      grip:grips[Number(handle?.dataset.grip)],started:false,snapX:false,snapY:false,
+      rotation:0,rotationVector:{x:point.x-center.x,y:point.y-center.y},
+      rotationDeadZone:18*overlay.width/canvasRect().width
     };
   });
   stage.addEventListener('pointermove',event=>{
