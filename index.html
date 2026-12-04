@@ -47,12 +47,52 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .save-choice{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12px}.save-choice legend{padding:0;margin-bottom:7px;font-weight:600}.save-choice label{display:flex;align-items:center;gap:6px;color:var(--muted)}
 @media(max-width:650px){.ai-cards{gap:6px}.ai-card{padding:5px}.ai-card canvas{height:190px}.ai-card small{font-size:10px}.ai-heading h2{font-size:20px}.ai-controls{gap:12px}.ai-footer .field{flex-basis:100%}}@media(max-width:400px){.ai-card canvas{height:145px}.ai-card strong{font-size:11px}.ai-controls{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="fonts/editor-fonts.css">
+<style>
+.editor-tabs{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
+.editor-tabs button{flex:1;background:transparent;border-color:transparent}
+.editor-tabs button[aria-selected=true]{background:#403a30;border-color:#74654e;color:var(--accent)}
+.editor-panel{display:grid;gap:12px;min-width:0}
+.editor-panel[hidden],.layer-editor [hidden],#overlay[hidden]{display:none}
+.stage{position:relative}
+.stage #overlay{position:absolute;inset:0;pointer-events:none}
+.stage #overlay[data-editing=true]{pointer-events:auto;touch-action:pan-y;cursor:crosshair}
+.stage #overlay[data-layers=true][data-editing=true]{touch-action:none;cursor:grab}
+.stage #overlay[data-editing=true]:active{cursor:grabbing}
+.layer-editor{display:grid;align-content:start;gap:14px}
+.layer-bar,.layer-actions,.template-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.layer-bar select,.template-actions select{flex:1;min-width:130px}
+.layer-add{color:var(--accent);border-color:#74654e}
+.layer-actions button,.template-actions button{min-height:30px}
+.layer-actions button:disabled,.template-actions button:disabled{cursor:default}
+.layer-caption,.layer-hint{margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+.layer-note{min-height:0;margin:0;color:var(--accent);font-size:12px}
+.layer-note:empty{display:none}
+.layer-fields{display:grid;gap:10px}
+.layer-fields details{background:var(--inset);border:1px solid var(--line);border-radius:6px}
+.layer-fields summary{padding:10px 12px;cursor:pointer;font-weight:650}
+.layer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 12px 12px}
+.layer-grid label{display:grid;gap:4px;align-content:start;font-size:12px;color:var(--muted);min-width:0}
+.layer-grid label:has(input[type=checkbox]){display:flex;align-items:center;gap:6px;min-height:30px}
+.layer-grid .layer-wide{grid-column:span 2}
+.layer-editor textarea{display:block;width:100%;margin-top:5px;min-height:92px;resize:vertical;font:inherit;line-height:1.45;color:var(--ink);background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:9px}
+.layer-grid input[type=number],.layer-grid select{min-height:30px}
+.layer-template{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.layer-template input{flex:1;min-width:130px}
+@media(max-width:519px){.layer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layer-actions button,.template-actions button{padding-inline:7px}}
+</style>
 </head>
 <body class="single-mode">
 <header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
 <main>
-<figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Результат скрещивания"></canvas></div></figure>
+<figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой." hidden></canvas></div></figure>
 <div class="workbench">
+<div class="editor-tabs" role="tablist" aria-label="Инструменты редактора">
+<button id="tab-gradient" type="button" role="tab" aria-selected="true" aria-controls="panel-gradient">Градиент</button>
+<button id="tab-text" type="button" role="tab" aria-selected="false" aria-controls="panel-text" tabindex="-1">Текст</button>
+<button id="tab-photo" type="button" role="tab" aria-selected="false" aria-controls="panel-photo" tabindex="-1">Фото</button>
+</div>
+<section id="panel-gradient" class="editor-panel" role="tabpanel" aria-labelledby="tab-gradient">
 <section class="mix-panel" aria-label="Скрещивание">
 <div class="mix-heading"><label class="mix-toggle"><input id="cross-enabled" type="checkbox">Скрещивание A + B</label><label class="mix-extra">Seed смеси<input id="mix-seed" type="number" min="0" max="4294967295" step="1" value="14721" aria-label="Seed смеси"></label></div>
 <div id="mix-values" class="mix-values mix-grid"><label class="range"><span>Доля B</span><output id="cross-amount-label" for="cross-amount">50%</output><input id="cross-amount" type="range" min="0" max="100" value="50"></label><label class="range"><span>Сила мутации</span><output id="mutation-label" for="mutation">35%</output><input id="mutation" type="range" min="0" max="100" value="35"></label></div>
@@ -60,6 +100,9 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 <div class="parents" id="parents"></div>
 <div class="bench-footer full-random-row"><button id="random-all" class="random-all" type="button" title="Выбрать два случайных пресета, все их настройки и способ скрещивания">Полный рандом</button><label class="random-option" title="Иногда давать пресетам чужие формы"><input id="full-random-shapes" type="checkbox" checked>Чужие формы</label></div>
 <div id="preset-storage-area" class="preset-storage-area"></div>
+</section>
+<section id="panel-text" class="editor-panel" role="tabpanel" aria-labelledby="tab-text" hidden></section>
+<section id="panel-photo" class="editor-panel" role="tabpanel" aria-labelledby="tab-photo" hidden></section>
 </div>
 </main>
 <dialog id="crop-dialog" aria-labelledby="crop-title">
@@ -1317,7 +1360,8 @@ window.addEventListener('resize',()=>closeSelect());
 document.addEventListener('scroll',event=>{if(openSelect&&!openSelect.menu.contains(event.target))closeSelect();},true);
 document.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='z'&&!event.target.closest('input,textarea,[contenteditable=true]')&&!document.querySelector('dialog[open]')) {
-    if(generationHistory.length){event.preventDefault();undoGeneration();}
+    if(layerEditor.handlesUndo()){event.preventDefault();layerEditor.undo();}
+    else if(generationHistory.length){event.preventDefault();undoGeneration();}
   }
 });
 
@@ -1548,6 +1592,7 @@ function queuePreviewRender() {
     if(layoutTransition)return;
     const settings=getSettings(),[w,h]=sizes[settings.format];
     render(canvas,384,Math.round(384*h/w),settings);
+    layerEditor.compose();
     render(byId('a-preview'),96,Math.round(96*h/w),parentSettings('a'));
     render(byId('b-preview'),96,Math.round(96*h/w),parentSettings('b'));
     status.textContent='';
@@ -1646,11 +1691,12 @@ function fullRandom() {
 
 async function save() {
   const button=byId('save'),settings=getSettings();
-  const [width,height]=sizes[settings.format];
+  const [width,height]=sizes[settings.format],stack=layerEditor.snapshot();
   button.disabled=true;status.textContent='Готовлю PNG…';
   try {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const output=document.createElement('canvas');render(output,width,height,settings);
+    await layerEditor.render(output,stack);
     const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
     if(!blob) throw new Error('PNG encoding failed');
     const url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -2482,10 +2528,614 @@ byId('ai-freedom').addEventListener('input',drawInspiredCandidates);
 byId('ai-detail').addEventListener('input',drawInspiredCandidates);
 for(let i=0;i<3;i++)byId('ai-card-'+i).addEventListener('click',()=>{if(aiSession){aiSession.selected=i;for(let j=0;j<3;j++)byId('ai-card-'+j).setAttribute('aria-pressed',String(i===j));}});
 
+function createLayerEditor() {
+  const tabs=['gradient','text','photo'];
+  const overlay=byId('overlay'),ctx=overlay.getContext('2d');
+  const layerWidth=1080;
+  const fontStacks={
+    'OSerif':'"OSerif", "Noto Serif", Georgia, serif',
+    'Noto Serif':'"Noto Serif", Georgia, serif',
+    'Fira Sans':'"Fira Sans", sans-serif',
+    'Fira Code':'"Fira Code", monospace',
+    'Caveat':'"Caveat", cursive'
+  };
+  const blends=[['source-over','Обычный'],['multiply','Умножение'],['screen','Экран'],['overlay','Перекрытие'],['soft-light','Мягкий свет'],['difference','Разница']];
+  const positionFields=[
+    ['x','X центра, %',-100,200,.1],['y','Y центра, %',-100,200,.1],['angle','Поворот, °',-180,180]
+  ];
+  const layerFields=[
+    ['opacity','Непрозрачность, %',0,100],['blend','Наложение',blends]
+  ];
+  const fields={
+    text:[
+      ['Символы',[
+        ['font','Гарнитура',Object.keys(fontStacks).map(name=>[name,name]),'wide'],
+        ['size','Кегль, px',8,600],['weight','Насыщенность',[[400,'Обычная'],[500,'Средняя'],[600,'Полужирная'],[700,'Жирная']]],
+        ['color','Цвет','color'],['italic','Курсив','check'],['underline','Подчёркивание','check'],['strike','Зачёркивание','check'],
+        ['caps','Верхний регистр','check'],['smallCaps','Малые прописные','check'],
+        ['tracking','Трекинг, px',-25,100,.5],['scaleX','Ширина букв, %',25,250],['scaleY','Высота букв, %',25,250]
+      ],true],
+      ['Абзац и положение',[
+        ['align','Выравнивание',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']],'wide'],
+        ['lineHeight','Интерлиньяж, %',60,300],['box','Ширина блока, %',5,200],...positionFields
+      ],true],
+      ['Эффекты слоя',[
+        ...layerFields,['stroke','Обводка, px',0,40],['strokeColor','Цвет обводки','color'],
+        ['shadowBlur','Размытие тени, px',0,100],['shadowX','Тень X, px',-150,150],['shadowY','Тень Y, px',-150,150],['shadowColor','Цвет тени','color'],
+        ['background','Подложка','check'],['backgroundColor','Цвет подложки','color'],['padding','Поля подложки, px',0,120],['radius','Скругление, px',0,150]
+      ]]
+    ],
+    photo:[
+      ['Положение и размер',[
+        ...positionFields,['width','Ширина, %',2,300],['flipX','Отразить по горизонтали','check'],['flipY','Отразить по вертикали','check']
+      ],true],
+      ['Обрезка',[
+        ['cropLeft','Слева, %',0,49],['cropRight','Справа, %',0,49],['cropTop','Сверху, %',0,49],['cropBottom','Снизу, %',0,49],['radius','Скругление, px',0,500]
+      ],true],
+      ['Цвет и наложение',[
+        ...layerFields,['brightness','Яркость, %',0,200],['contrast','Контраст, %',0,200],
+        ['saturation','Насыщенность, %',0,250],['grayscale','Чёрно-белое, %',0,100]
+      ],true]
+    ]
+  };
+  const baseLayer={x:50,y:50,angle:0,opacity:100,blend:'source-over',visible:true,radius:0};
+  const defaults={
+    text:{...baseLayer,type:'text',text:'Исәнмесез!',font:'OSerif',size:112,weight:400,color:'#fff5df',italic:false,underline:false,strike:false,caps:false,smallCaps:false,tracking:0,scaleX:100,scaleY:100,
+      align:'center',lineHeight:112,box:86,stroke:0,strokeColor:'#252023',shadowBlur:0,shadowX:0,shadowY:0,shadowColor:'#252023',background:false,backgroundColor:'#252023',padding:20},
+    photo:{...baseLayer,type:'photo',width:60,flipX:false,flipY:false,cropLeft:0,cropRight:0,cropTop:0,cropBottom:0,brightness:100,contrast:100,saturation:100,grayscale:0}
+  };
+  const storageKey='gradient-studio-text-templates-v1';
+  const selected={text:null,photo:null};
+  const geometry=new Map(),history=[],fontLoads=new Map();
+  let activeTab='gradient',layers=[],serial=0,frame=0,drag=null,templates=[];
+  try {
+    const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
+    if(Array.isArray(saved))templates=saved.filter(item=>item&&typeof item.name==='string'&&Array.isArray(item.layers));
+  } catch(error) {
+    console.warn('Не удалось прочитать шаблоны текста',error);
+  }
+
+  function fieldMarkup([key,label,kind,a,b]) {
+    const attr='data-field="'+key+'"';
+    let control;
+    if(Array.isArray(kind))control='<select '+attr+'>'+kind.map(([value,name])=>'<option value="'+value+'">'+name+'</option>').join('')+'</select>';
+    else if(kind==='color'||kind==='check')control='<input '+attr+' type="'+(kind==='check'?'checkbox':'color')+'">';
+    else control='<input '+attr+' type="number" min="'+kind+'" max="'+a+'" step="'+(b??1)+'">';
+    return '<label'+(a==='wide'?' class="layer-wide"':'')+'>'+ (kind==='check'?control+label:label+control)+'</label>';
+  }
+
+  function buildPanel(type) {
+    const isText=type==='text',panel=byId('panel-'+type);
+    panel.innerHTML='<div class="mix-panel layer-editor">'+
+      '<div class="layer-bar"><button type="button" class="layer-add" data-action="add">'+(isText?'+ Текст':'+ Загрузить фото')+'</button>'+
+      '<select data-layer aria-label="'+(isText?'Текстовый слой':'Слой фото')+'"></select></div>'+
+      (isText?'':'<input type="file" accept="image/*" data-photo hidden>')+
+      '<p class="layer-hint" data-empty>'+(isText?'Добавьте текстовый слой или выберите сохранённый шаблон.':'Загрузите фото, чтобы разместить его поверх градиента.')+'</p>'+
+      '<div class="layer-actions" data-layer-actions hidden>'+
+      '<button type="button" data-action="up" title="На один слой ближе к зрителю" aria-label="Выше">↑</button>'+
+      '<button type="button" data-action="down" title="На один слой ближе к фону" aria-label="Ниже">↓</button>'+
+      '<button type="button" data-action="copy">Дублировать</button><button type="button" data-action="visibility">Скрыть</button>'+
+      (isText?'':'<button type="button" data-action="replace">Заменить фото</button>')+
+      '<button type="button" data-action="delete">Удалить</button></div>'+
+      '<button type="button" data-action="undo" hidden>↶ Отменить правку слоя</button>'+
+      '<div class="layer-fields" hidden>'+
+      (isText?'<label>Текст слоя<textarea data-field="text" maxlength="4000" spellcheck="false"></textarea></label>':'')+
+      fields[type].map(([title,items,open])=>'<details'+(open?' open':'')+'><summary>'+title+'</summary><div class="layer-grid">'+items.map(fieldMarkup).join('')+'</div></details>').join('')+
+      (isText?'<p class="layer-caption" data-font-note hidden>В OSerif кириллица набирается гарнитурой Noto Serif.</p>':'')+
+      '<p class="layer-caption">Перетаскивайте слой на холсте. Для точного положения используйте X и Y.</p></div>'+
+      (isText?'<section class="layer-template" aria-label="Шаблоны текста"><h2>Шаблоны текста</h2>'+
+      '<div class="template-actions"><input type="text" data-template-name aria-label="Название шаблона" placeholder="Название шаблона" maxlength="80"><button type="button" data-action="save-template">Сохранить</button></div>'+
+      '<div class="template-actions"><select data-template aria-label="Сохранённые шаблоны"></select><button type="button" data-action="apply-template" title="Заменить текстовые слои слоями из шаблона">Применить</button><button type="button" data-action="delete-template">Удалить шаблон</button></div></section>':'')+
+      '<p class="layer-note" role="status"></p></div>';
+
+    let fieldTransaction=null,replaceId=null;
+    panel.addEventListener('focusin',()=>{fieldTransaction=null;});
+    panel.addEventListener('change',event=>{
+      if(event.target.matches('[data-layer]')){
+        selected[type]=Number(event.target.value)||null;
+        refresh(type);queue();
+      }
+      if(event.target.matches('[data-template]'))refreshTemplates();
+      fieldTransaction=null;
+    });
+    panel.addEventListener('input',event=>{
+      const input=event.target,key=input.dataset.field,layer=current(type);
+      if(!key||!layer)return;
+      const isNumber=input.type==='number';
+      if(isNumber&&!Number.isFinite(input.valueAsNumber))return;
+      let value=input.type==='checkbox'?input.checked:input.value;
+      if(isNumber)value=limit(input.valueAsNumber,Number(input.min),Number(input.max));
+      if(key==='weight')value=Number(value);
+      if(value===layer[key])return;
+      if(fieldTransaction!==input)remember();
+      fieldTransaction=input;
+      layer[key]=value;
+      if(key==='text')refreshOptions(type);
+      if(key==='font')refreshFontNote(panel,layer);
+      queue();
+    });
+    panel.addEventListener('focusout',event=>{
+      const {target}=event;
+      if(target.type==='number'&&target.dataset.field&&current(type))target.value=current(type)[target.dataset.field];
+    });
+
+    panel.addEventListener('click',event=>{
+      const action=event.target.closest('button[data-action]')?.dataset.action;
+      if(!action)return;
+      const layer=current(type);
+      const index=layers.indexOf(layer);
+      const notice=panel.querySelector('.layer-note');
+      notice.textContent='';
+      if(action.endsWith('-template')){
+        editTemplate(action,notice);
+      } else if(action==='undo'){
+        undo();
+      } else if(action==='add'&&isText){
+        remember();addLayer(type);
+        const area=panel.querySelector('textarea');area.focus();area.select();
+      } else if(action==='add'||action==='replace'){
+        replaceId=action==='replace'?layer?.id:null;
+        panel.querySelector('[data-photo]').click();
+      } else if(layer){
+        remember();
+        if(action==='copy'){
+          addLayer(type,{...layer,x:limit(layer.x+4,-100,200),y:limit(layer.y+4,-100,200)});
+        } else if(action==='delete'){
+          layers.splice(index,1);
+          selected[type]=layers.findLast(item=>item.type===type)?.id??null;
+        } else if(action==='visibility'){
+          layer.visible=!layer.visible;
+        } else {
+          const next=index+(action==='up'?1:-1);
+          [layers[index],layers[next]]=[layers[next],layers[index]];
+        }
+        refresh(type);queue();
+      }
+    });
+
+    panel.querySelector('[data-photo]')?.addEventListener('change',async event=>{
+      const input=event.target,file=input.files[0],targetId=replaceId;
+      if(!file)return;
+      input.value='';
+      const notice=panel.querySelector('.layer-note');
+      notice.textContent='Читаю фото…';
+      try {
+        const image=await decodeUpload(file);
+        const source=document.createElement('canvas'),ratio=Math.min(1,4096/Math.max(image.naturalWidth,image.naturalHeight));
+        source.width=Math.max(1,Math.round(image.naturalWidth*ratio));
+        source.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+        source.getContext('2d').drawImage(image,0,0,source.width,source.height);
+        const target=layers.find(item=>item.id===targetId);
+        if(targetId&&!target)return;
+        remember();
+        if(target){
+          Object.assign(target,{source,name:file.name,cropLeft:0,cropRight:0,cropTop:0,cropBottom:0});
+          refresh(type);queue();
+        } else addLayer(type,{source,name:file.name});
+        notice.textContent='';
+      } catch(error){notice.textContent=error.message;}
+    });
+  }
+
+  function limit(value,min,max) {return Math.min(max,Math.max(min,value));}
+
+  function current(type=activeTab) {return layers.find(layer=>layer.id===selected[type]);}
+
+  function remember() {
+    history.push({layers:layers.map(layer=>({...layer})),selected:{...selected}});
+    if(history.length>35)history.shift();
+    updateUndo();
+  }
+
+  function updateUndo() {
+    for(const button of document.querySelectorAll('[data-action=undo]'))button.hidden=!history.length;
+  }
+
+  function undo() {
+    const previous=history.pop();
+    if(!previous)return;
+    layers=previous.layers;
+    Object.assign(selected,previous.selected);
+    refresh('text');refresh('photo');queue();
+  }
+
+  function addLayer(type,overrides={}) {
+    const layer={...defaults[type],...overrides,id:++serial};
+    layers.push(layer);selected[type]=layer.id;
+    refresh(type);queue();
+  }
+
+  function refreshOptions(type) {
+    const select=byId('panel-'+type).querySelector('[data-layer]');
+    const options=layers.filter(layer=>layer.type===type).reverse();
+    select.replaceChildren(...options.map(layer=>new Option(
+      (layer.visible?'':'○ ')+(type==='text'?layer.text.trim().split('\n')[0].slice(0,48)||'Текст без названия':layer.name),layer.id
+    )));
+    if(!options.length)select.add(new Option('Слоёв пока нет',''));
+    select.disabled=!options.length;
+    select.value=selected[type]??'';
+  }
+
+  function refresh(type) {
+    const panel=byId('panel-'+type),layer=current(type),index=layers.indexOf(layer);
+    refreshOptions(type);
+    panel.querySelector('[data-empty]').hidden=!!layer;
+    panel.querySelector('[data-layer-actions]').hidden=!layer;
+    panel.querySelector('.layer-fields').hidden=!layer;
+    if(layer){
+      for(const field of panel.querySelectorAll('[data-field]')){
+        const value=layer[field.dataset.field];
+        if(field.type==='checkbox')field.checked=value;
+        else field.value=value;
+      }
+      panel.querySelector('[data-action=up]').disabled=index===layers.length-1;
+      panel.querySelector('[data-action=down]').disabled=index===0;
+      panel.querySelector('[data-action=visibility]').textContent=layer.visible?'Скрыть':'Показать';
+    }
+    refreshFontNote(panel,layer);
+    refreshTemplates();updateUndo();
+  }
+
+  function refreshFontNote(panel,layer) {
+    const note=panel.querySelector('[data-font-note]');
+    if(note)note.hidden=layer?.font!=='OSerif';
+  }
+
+  function refreshTemplates() {
+    const panel=byId('panel-text'),select=panel.querySelector('[data-template]');
+    const previous=select.value;
+    select.replaceChildren(new Option(templates.length?'Выбрать шаблон':'Шаблонов пока нет',''),
+      ...templates.map((item,index)=>new Option(item.name,index)));
+    select.value=[...select.options].some(option=>option.value===previous)?previous:'';
+    select.disabled=!templates.length;
+    panel.querySelector('[data-action=save-template]').disabled=!layers.some(layer=>layer.type==='text');
+    panel.querySelector('[data-action=apply-template]').disabled=select.value==='';
+    panel.querySelector('[data-action=delete-template]').disabled=select.value==='';
+  }
+
+  function editTemplate(action,notice) {
+    const panel=byId('panel-text'),select=panel.querySelector('[data-template]');
+    const item=select.value===''?null:templates[Number(select.value)];
+    if(action==='apply-template'&&item){
+      const restored=item.layers.map(layer=>({...defaults.text,...layer,type:'text',id:++serial}));
+      remember();
+      // Preserve current photos and insert restored text at its saved relative stack positions.
+      layers=layers.filter(layer=>layer.type==='photo');
+      restored.forEach((layer,index)=>layers.splice(item.positions?.[index]??layers.length,0,layer));
+      selected.text=restored.at(-1)?.id??null;
+      refresh('text');refresh('photo');queue();
+      notice.textContent='Шаблон применён';
+      return;
+    }
+    const input=panel.querySelector('[data-template-name]');
+    const name=input.value.trim();
+    const next=[...templates];
+    if(action==='save-template'){
+      if(!name){notice.textContent='Введите название шаблона';input.focus();return;}
+      if(next.some(item=>item.name===name)){notice.textContent='Это название уже занято';input.focus();return;}
+      const textLayers=layers.filter(layer=>layer.type==='text');
+      next.push({name,layers:textLayers.map(({id,...layer})=>layer),positions:textLayers.map(layer=>layers.indexOf(layer))});
+    } else if(item)next.splice(Number(select.value),1);
+    else return;
+    try {
+      localStorage.setItem(storageKey,JSON.stringify(next));templates=next;
+      refreshTemplates();
+      select.value=action==='save-template'?String(templates.length-1):'';
+      if(action==='save-template')input.value='';
+      refreshTemplates();
+      notice.textContent=action==='save-template'?'Шаблон сохранён в этом браузере':'Шаблон удалён';
+    } catch(error){notice.textContent='Браузер не смог сохранить изменения в шаблонах';}
+  }
+
+  function fontFor(layer) {
+    return (layer.italic?'italic ':'')+layer.weight+' '+layer.size+'px '+(fontStacks[layer.font]||fontStacks['OSerif']);
+  }
+
+  function loadLayerFont(layer) {
+    const faces=[layer.font];
+    if(layer.font==='OSerif')faces.push('Noto Serif');
+    return Promise.all(faces.map(face=>{
+      const style=(layer.italic?'italic ':'')+layer.weight+' 42px "'+face+'"';
+      if(!fontLoads.has(style)){
+        fontLoads.set(style,document.fonts.load(style,'Aa Әә Өө Үү Җҗ Ңң Һһ Яя')
+          .then(queue,error=>console.warn('Не удалось загрузить '+face,error)));
+      }
+      return fontLoads.get(style);
+    }));
+  }
+
+  const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(['ru'],{granularity:'grapheme'}):null;
+
+  function wrapText(context,text,width) {
+    const lines=[];
+    for(const paragraph of text.split('\n')){
+      let line='';
+      const words=paragraph.trim().split(/[^\S\n]+/u);
+      for(const word of words){
+        const joined=line?line+' '+word:word;
+        if(context.measureText(joined).width<=width){line=joined;continue;}
+        if(line){lines.push({text:line,justify:true});line='';}
+        if(context.measureText(word).width<=width){line=word;continue;}
+        const characters=segmenter?Array.from(segmenter.segment(word),part=>part.segment):Array.from(word);
+        for(const letter of characters){
+          if(line&&context.measureText(line+letter).width>width){
+            lines.push({text:line,justify:false});line='';
+          }
+          line+=letter;
+        }
+      }
+      lines.push({text:line,justify:false});
+    }
+    return lines;
+  }
+
+  function paintText(context,layer) {
+    context.font=fontFor(layer);
+    context.fontKerning='normal';
+    if('fontVariantCaps' in context)context.fontVariantCaps=layer.smallCaps?'small-caps':'normal';
+    if('letterSpacing' in context)context.letterSpacing=layer.tracking+'px';
+    context.textBaseline='alphabetic';
+    context.textAlign='left';
+
+    const horizontal=layer.scaleX/100,vertical=layer.scaleY/100;
+    const maxWidth=layerWidth*layer.box/100/horizontal;
+    const lineStep=layer.size*layer.lineHeight/100;
+    const text=layer.caps?layer.text.toLocaleUpperCase('tt'):layer.text;
+    const lines=wrapText(context,text,maxWidth);
+    const metrics=context.measureText('Әү');
+    const ascent=metrics.fontBoundingBoxAscent||layer.size*.8,descent=metrics.fontBoundingBoxDescent||layer.size*.2;
+    const height=ascent+descent+(lines.length-1)*lineStep;
+    const leftOf=line=>({left:-maxWidth/2,center:-line.width/2,right:maxWidth/2-line.width,justify:-maxWidth/2})[layer.align];
+    for(const line of lines){
+      line.metrics=context.measureText(line.text);
+      line.spaces=line.text.split(' ').length-1;
+      line.justify=layer.align==='justify'&&line.justify&&line.spaces>0&&'wordSpacing' in context;
+      line.width=line.justify?maxWidth:line.metrics.width;
+      line.x=leftOf(line);
+    }
+
+    const padding=layer.background?layer.padding:0;
+    let left=Infinity,right=-Infinity;
+    for(const line of lines){
+      left=Math.min(left,line.x-Math.max(0,line.metrics.actualBoundingBoxLeft||0));
+      right=Math.max(right,line.x+Math.max(line.width,line.metrics.actualBoundingBoxRight||0));
+    }
+    const bounds={
+      x:left*horizontal-padding,y:-height*vertical/2-padding,
+      w:Math.max((right-left)*horizontal+padding*2,4),h:height*vertical+padding*2
+    };
+
+    if(layer.background){
+      context.fillStyle=layer.backgroundColor;
+      roundedRect(context,bounds,layer.radius);context.fill();
+    }
+    context.scale(horizontal,vertical);
+    context.fillStyle=layer.color;
+    if(layer.shadowBlur||layer.shadowX||layer.shadowY){
+      context.shadowColor=layer.shadowColor;
+      context.shadowBlur=layer.shadowBlur;
+      context.shadowOffsetX=layer.shadowX;
+      context.shadowOffsetY=layer.shadowY;
+    }
+    if(layer.stroke>0){
+      context.lineWidth=layer.stroke*2;
+      context.lineJoin='round';
+      context.strokeStyle=layer.strokeColor;
+    }
+    lines.forEach((line,index)=>{
+      const baseline=ascent-height/2+index*lineStep;
+      if('wordSpacing' in context)context.wordSpacing=(line.justify?(line.width-line.metrics.width)/line.spaces:0)+'px';
+      if(layer.stroke>0)context.strokeText(line.text,line.x,baseline);
+      context.fillText(line.text,line.x,baseline);
+      const thickness=Math.max(1,layer.size/18);
+      if(layer.underline)context.fillRect(line.x,baseline+layer.size*.12,line.width,thickness);
+      if(layer.strike)context.fillRect(line.x,baseline-layer.size*.31,line.width,thickness);
+    });
+    return bounds;
+  }
+
+  function roundedRect(context,{x,y,w,h},radius) {
+    context.beginPath();
+    if(context.roundRect)context.roundRect(x,y,w,h,Math.min(radius,w/2,h/2));
+    else context.rect(x,y,w,h);
+  }
+
+  function paintPhoto(context,layer) {
+    const {source}=layer;
+    const srcWidth=source.width*(100-layer.cropLeft-layer.cropRight)/100;
+    const srcHeight=source.height*(100-layer.cropTop-layer.cropBottom)/100;
+    const w=layerWidth*layer.width/100,h=w*srcHeight/srcWidth;
+    const bounds={x:-w/2,y:-h/2,w,h};
+    if(layer.radius){
+      roundedRect(context,bounds,layer.radius);context.clip();
+    }
+    context.scale(layer.flipX?-1:1,layer.flipY?-1:1);
+    context.imageSmoothingQuality='high';
+    if('filter' in context&&(layer.brightness!==100||layer.contrast!==100||layer.saturation!==100||layer.grayscale)){
+      context.filter='brightness('+layer.brightness+'%) contrast('+layer.contrast+'%) saturate('+layer.saturation+'%) grayscale('+layer.grayscale+'%)';
+    }
+    context.drawImage(source,source.width*layer.cropLeft/100,source.height*layer.cropTop/100,srcWidth,srcHeight,bounds.x,bounds.y,w,h);
+    return bounds;
+  }
+
+  const scratch=document.createElement('canvas'),scratchContext=scratch.getContext('2d');
+
+  function paint(target,stack,editing=false) {
+    const context=target.getContext('2d');
+    const selection=editing?current():null;
+    const scale=target.width/layerWidth;
+    if(editing)geometry.clear();
+    for(const layer of stack){
+      if(!layer.visible)continue;
+      const x=target.width*layer.x/100,y=target.height*layer.y/100,angle=layer.angle*Math.PI/180;
+      // Composite a text layer as a whole so opacity applies once to fill, outline and effects.
+      const isolated=layer.type==='text'&&(layer.opacity!==100||layer.blend!=='source-over');
+      const surface=isolated?scratchContext:context;
+      if(isolated){
+        if(scratch.width!==target.width||scratch.height!==target.height){scratch.width=target.width;scratch.height=target.height;}
+        surface.clearRect(0,0,scratch.width,scratch.height);
+      }
+      surface.save();
+      surface.translate(x,y);
+      surface.rotate(angle);
+      surface.scale(scale,scale);
+      if(!isolated){
+        surface.globalAlpha=layer.opacity/100;
+        surface.globalCompositeOperation=layer.blend;
+      }
+      const bounds=layer.type==='text'?paintText(surface,layer):paintPhoto(surface,layer);
+      surface.restore();
+      if(isolated){
+        context.save();
+        context.globalAlpha=layer.opacity/100;
+        context.globalCompositeOperation=layer.blend;
+        context.drawImage(scratch,0,0);
+        context.restore();
+      }
+      if(editing)geometry.set(layer.id,{bounds,x,y,angle,scale});
+    }
+    const outline=geometry.get(selection?.id);
+    if(outline){
+      const {x,y,angle,bounds}=outline;
+      const displayedWidth=canvasRect().width;
+      const pixel=displayedWidth?target.width/displayedWidth:1;
+      context.save();
+      context.translate(x,y);context.rotate(angle);
+      context.lineWidth=pixel;
+      const rect=[bounds.x*scale-4*pixel,bounds.y*scale-4*pixel,bounds.w*scale+8*pixel,bounds.h*scale+8*pixel];
+      context.strokeStyle='#202428';context.strokeRect(...rect);
+      context.strokeStyle='#eccb94';context.setLineDash([4*pixel,3*pixel]);context.strokeRect(...rect);
+      context.restore();
+    }
+  }
+
+  function compose() {
+    cancelAnimationFrame(frame);
+    const editing=activeTab!=='gradient';
+    overlay.dataset.editing=String(editing);
+    overlay.dataset.layers=String(layers.some(layer=>layer.type===activeTab&&layer.visible));
+    overlay.hidden=!editing&&!layers.some(layer=>layer.visible);
+    overlay.tabIndex=editing?0:-1;
+    if(overlay.hidden)return;
+    const [width,height]=sizes[currentFormat];
+    if(overlay.width!==width||overlay.height!==height){overlay.width=width;overlay.height=height;}
+    ctx.clearRect(0,0,width,height);
+    if(!layers.some(layer=>layer.visible)){geometry.clear();return;}
+    ctx.drawImage(canvas,0,0,width,height);
+    paint(overlay,layers,editing);
+  }
+
+  function queue() {
+    for(const layer of layers)if(layer.type==='text'&&layer.visible)loadLayerFont(layer);
+    cancelAnimationFrame(frame);frame=requestAnimationFrame(compose);
+  }
+
+  function canvasRect() {
+    const rect=overlay.getBoundingClientRect();
+    const scale=Math.min(rect.width/overlay.width,rect.height/overlay.height);
+    const width=overlay.width*scale,height=overlay.height*scale;
+    return {width,height,left:rect.left+(rect.width-width)/2,top:rect.top+(rect.height-height)/2};
+  }
+
+  function pointerPosition(event) {
+    const rect=canvasRect();
+    return {x:(event.clientX-rect.left)*overlay.width/rect.width,y:(event.clientY-rect.top)*overlay.height/rect.height};
+  }
+
+  function hits(layer,point) {
+    const item=geometry.get(layer.id);
+    if(!item)return false;
+    const {bounds,x,y,angle,scale}=item;
+    const dx=(point.x-x)/scale,dy=(point.y-y)/scale;
+    const localX=dx*Math.cos(angle)+dy*Math.sin(angle),localY=-dx*Math.sin(angle)+dy*Math.cos(angle);
+    const margin=10;
+    return localX>=bounds.x-margin&&localX<=bounds.x+bounds.w+margin&&localY>=bounds.y-margin&&localY<=bounds.y+bounds.h+margin;
+  }
+
+  function syncPosition(layer) {
+    const panel=byId('panel-'+layer.type);
+    panel.querySelector('[data-field=x]').value=layer.x;
+    panel.querySelector('[data-field=y]').value=layer.y;
+  }
+
+  overlay.addEventListener('pointerdown',event=>{
+    if(event.button!==0||drag||activeTab==='gradient')return;
+    const point=pointerPosition(event);
+    if(point.x<0||point.x>overlay.width||point.y<0||point.y>overlay.height)return;
+    const layer=layers.findLast(item=>item.type===activeTab&&hits(item,point));
+    if(!layer)return;
+    selected[activeTab]=layer.id;
+    refresh(activeTab);queue();
+    overlay.focus({preventScroll:true});
+    overlay.setPointerCapture(event.pointerId);
+    drag={pointer:event.pointerId,layer,point,x:layer.x,y:layer.y,changed:false};
+  });
+  overlay.addEventListener('pointermove',event=>{
+    if(!drag||drag.pointer!==event.pointerId)return;
+    const next=pointerPosition(event);
+    const dx=(next.x-drag.point.x)*100/overlay.width,dy=(next.y-drag.point.y)*100/overlay.height;
+    if(!drag.changed&&Math.hypot(dx,dy)<.2)return;
+    if(!drag.changed){remember();drag.changed=true;}
+    drag.layer.x=Math.round(limit(drag.x+dx,-100,200)*10)/10;
+    drag.layer.y=Math.round(limit(drag.y+dy,-100,200)*10)/10;
+    syncPosition(drag.layer);queue();
+  });
+  overlay.addEventListener('lostpointercapture',event=>{if(drag?.pointer===event.pointerId)drag=null;});
+  overlay.addEventListener('keydown',event=>{
+    const layer=current(),direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    if(!direction||!layer?.visible)return;
+    event.preventDefault();
+    if(!event.repeat)remember();
+    const step=event.shiftKey?2:.2;
+    layer.x=Math.round(limit(layer.x+direction[0]*step,-100,200)*10)/10;
+    layer.y=Math.round(limit(layer.y+direction[1]*step,-100,200)*10)/10;
+    syncPosition(layer);queue();
+  });
+
+  function selectTab(type) {
+    closeSelect();activeTab=type;
+    for(const name of tabs){
+      const selected=name===type,tab=byId('tab-'+name);
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex=selected?0:-1;
+      byId('panel-'+name).hidden=!selected;
+    }
+    if(type==='gradient')updateParentLayout();
+    queue();
+  }
+
+  buildPanel('text');buildPanel('photo');
+  refresh('text');refresh('photo');
+  tabs.forEach((type,index)=>{
+    const tab=byId('tab-'+type);
+    tab.addEventListener('click',()=>selectTab(type));
+    tab.addEventListener('keydown',event=>{
+      const next={ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2}[event.key];
+      if(next===undefined)return;
+      event.preventDefault();
+      selectTab(tabs[next]);byId('tab-'+tabs[next]).focus();
+    });
+  });
+  const observer=new ResizeObserver(queue);
+  observer.observe(canvas);
+
+  return {
+    compose,
+    handlesUndo:()=>activeTab!=='gradient',
+    undo,
+    snapshot:()=>layers.filter(layer=>layer.visible).map(layer=>({...layer})),
+    async render(target,stack){
+      await Promise.all(stack.filter(layer=>layer.type==='text').map(loadLayerFont));
+      paint(target,stack);
+    }
+  };
+}
+
 restoreSmartPresets();
 
 buildPanel('a');buildPanel('b');
 for(const select of document.querySelectorAll('select'))enhanceSelect(select);
+const layerEditor=createLayerEditor();
 byId('undo').addEventListener('click',undoGeneration);
 const parentLayoutObserver=new ResizeObserver(updateParentLayout);
 parentLayoutObserver.observe(byId('parents'));parentLayoutObserver.observe(byId('parent-b'));
