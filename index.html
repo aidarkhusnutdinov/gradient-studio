@@ -18,7 +18,7 @@ main{max-width:1720px;margin:auto;display:grid;grid-template-columns:minmax(270p
 .random-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center}.random-option{display:flex;align-items:center;gap:5px;font-size:11px;white-space:nowrap}.source-actions{display:flex;gap:9px;align-items:center;min-width:0}.upload-button,.crop-again{font-size:11px;min-height:24px;padding:3px 7px}.upload-button{cursor:pointer}.source-actions .reference{margin-left:auto}.source-actions [hidden]{display:none}.image-control-disabled{opacity:.35}.parent-preview{object-fit:contain}
 dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}dialog::backdrop{background:#000b}.crop-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.crop-heading h2{font-size:17px}.crop-view{display:block;max-width:100%;width:auto;height:min(58dvh,480px);margin:0 auto 12px;touch-action:none;cursor:grab;background:#fff}.crop-view:active{cursor:grabbing}.crop-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.crop-apply{background:var(--accent);color:#302719;border-color:var(--accent)}.crop-tip{font-size:12px;color:var(--muted);margin:8px 0 0}.crop-zoom{margin-top:8px}.file-error{color:#efb2ad}
 #smart-dialog{width:min(760px,calc(100vw - 24px))}.smart-intro{display:flex;gap:12px;align-items:center;margin-bottom:12px}.smart-original{width:48px;height:60px;object-fit:contain;border-radius:3px}.smart-intro p{font-size:12px;color:var(--muted);margin:0;line-height:1.5}.smart-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.smart-choice{padding:7px;text-align:left;white-space:normal}.smart-choice canvas{display:block;width:100%;height:190px;object-fit:contain;margin-bottom:7px}.smart-choice[aria-pressed=true]{border-color:var(--accent);background:#39352d;color:var(--accent)}.smart-bottom{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}.smart-choice span{font-size:12px}.source-actions{gap:5px}.source-actions button{padding:3px 5px;font-size:10px}.source-actions .reference{font-size:13px}.smart-note{font-size:11px;color:var(--muted);margin:10px 0 0}@media(max-width:519px){.smart-choices{gap:5px}.smart-choice{padding:4px}.smart-choice canvas{height:125px}.smart-choice span{font-size:11px}.smart-bottom{grid-template-columns:1fr;gap:10px}}
-.full-random-row{grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}@media(min-width:520px) and (max-width:1099px){.random-row{grid-template-columns:repeat(3,1fr);gap:5px}.random-row .random-parent{grid-column:1/-1}}@media(max-width:359px){.random-row{grid-template-columns:repeat(3,1fr)}.random-row .random-parent{grid-column:1/-1}.full-random-row{grid-template-columns:1fr;gap:7px}}
+.gamut-option{justify-self:start;grid-column:1/-1;font-size:12px}.full-random-row{grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}@media(min-width:520px) and (max-width:1099px){.random-row{grid-template-columns:repeat(3,1fr);gap:5px}.random-row .random-parent{grid-column:1/-1}}@media(max-width:359px){.random-row{grid-template-columns:repeat(3,1fr)}.random-row .random-parent{grid-column:1/-1}.full-random-row{grid-template-columns:1fr;gap:7px}}
 /* Geometry changes once; snapshots/transforms animate without per-frame reflow. */
 .parents{--parent-gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--parent-gap)}
 .parent-slot-b{min-width:0;overflow:hidden;max-height:var(--b-panel-height,650px);visibility:visible}
@@ -126,7 +126,7 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 <div id="mix-values" class="mix-values mix-grid"><label class="range"><span>Доля B</span><output id="cross-amount-label" for="cross-amount">50%</output><input id="cross-amount" type="range" min="0" max="100" value="50"></label><label class="range"><span>Сила мутации</span><output id="mutation-label" for="mutation">35%</output><input id="mutation" type="range" min="0" max="100" value="35"></label></div>
 </section>
 <div class="parents" id="parents"></div>
-<div class="bench-footer full-random-row"><button id="random-all" class="random-all" type="button" title="Выбрать два случайных пресета, все их настройки и способ скрещивания">Полный рандом</button><label class="random-option" title="Иногда давать пресетам чужие формы"><input id="full-random-shapes" type="checkbox" checked>Чужие формы</label></div>
+<div class="bench-footer full-random-row"><button id="random-all" class="random-all" type="button" title="Выбрать два случайных пресета, все их настройки и способ скрещивания">Полный рандом</button><label class="random-option" title="Иногда давать пресетам чужие формы"><input id="full-random-shapes" type="checkbox" checked>Чужие формы</label><label class="random-option gamut-option" title="Все кнопки рандома берут гамму готовой картинки на момент включения. Чтобы сменить эталон, выключите и снова включите галочку."><input id="lock-gamut" type="checkbox">Рандом в одной гамме</label></div>
 <div id="preset-storage-area" class="preset-storage-area"></div>
 </section>
 <section id="panel-text" class="editor-panel" role="tabpanel" aria-labelledby="tab-text" hidden></section>
@@ -1280,6 +1280,185 @@ function finishFrame(ctx,frame,width,height,settings) {
   ctx.putImageData(frame,0,0);
 }
 
+const gamutSampleSize=48;
+const gamutGridSize=17;
+const gamutOffsets=Array.from({length:256},(_,value)=>Math.min(gamutGridSize-2,Math.floor(value*(gamutGridSize-1)/255)));
+const gamutFractions=gamutOffsets.map((offset,value)=>value*(gamutGridSize-1)/255-offset);
+const linearSrgb=Array.from({length:256},(_,i)=>{
+  const value=i/255;
+  return value<=.04045?value/12.92:((value+.055)/1.055)**2.4;
+});
+
+// OKLab uses perceptual lightness and two chromatic axes.
+// sRGB conversion coefficients: https://bottosson.github.io/posts/oklab/
+function rgbToOklab(r,g,b) {
+  r=linearSrgb[r];g=linearSrgb[g];b=linearSrgb[b];
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b);
+  const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b);
+  const s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  return [.2104542553*l+.7936177850*m-.0040720468*s,
+    1.9779984951*l-2.4285922050*m+.4505937099*s,
+    .0259040371*l+.7827717662*m-.8086757660*s];
+}
+
+function oklabToLinearRgb(L,a,b) {
+  const l=(L+.3963377774*a+.2158037573*b)**3;
+  const m=(L-.1055613458*a-.0638541728*b)**3;
+  const s=(L-.0894841775*a-1.2914855480*b)**3;
+  return [4.0767416621*l-3.3077115913*m+.2309699292*s,
+    -1.2684380046*l+2.6097574011*m-.3413193965*s,
+    -.0041960863*l-.7034186147*m+1.7076147010*s];
+}
+
+function gamutRgb(L,a,b) {
+  L=clamp(L,0,1);
+  let rgb=oklabToLinearRgb(L,a,b);
+  if(rgb.some(value=>value<0||value>1)){
+    // Compress chroma at constant hue and lightness to fit the PNG's sRGB gamut.
+    let low=0,high=1;
+    for(let i=0;i<8;i++){
+      const scale=(low+high)/2;
+      if(oklabToLinearRgb(L,a*scale,b*scale).every(value=>value>=0&&value<=1))low=scale;
+      else high=scale;
+    }
+    rgb=oklabToLinearRgb(L,a*low,b*low);
+  }
+  return rgb.map(value=>255*(value<=.0031308?12.92*value:1.055*value**(1/2.4)-.055));
+}
+
+function sampleGamut(target) {
+  const {width,height}=target;
+  const {data}=target.getContext('2d').getImageData(0,0,width,height);
+  const samples=new Uint8Array(gamutSampleSize**2*3);
+  const random=rng(613947);
+  for(let row=0,i=0;row<gamutSampleSize;row++){
+    for(let col=0;col<gamutSampleSize;col++,i+=3){
+      const x=Math.floor((col+random())*width/gamutSampleSize);
+      const y=Math.floor((row+random())*height/gamutSampleSize);
+      const offset=4*(y*width+x);
+      samples[i]=data[offset];samples[i+1]=data[offset+1];samples[i+2]=data[offset+2];
+    }
+  }
+  return samples;
+}
+
+function gamutPercentiles(values) {
+  values.sort();
+  const count=81;
+  // Trim the tails so isolated grain, highlights and fine edges can't set the range.
+  return Array.from({length:count},(_,i)=>values[Math.round((.008+.984*i/(count-1))*(values.length-1))]);
+}
+
+function gamutTransfer(source,target) {
+  const knots=[];
+  for(let i=0;i<source.length;){
+    const from=source[i];
+    let last=i+1;
+    while(last<source.length&&source[last]-from<.0005)last++;
+    let to=0;
+    for(let j=i;j<last;j++)to+=target[j];
+    knots.push([from,to/(last-i)]);
+    i=last;
+  }
+  return value=>{
+    let low=0,high=knots.length-1;
+    if(value<=knots[0][0])return knots[0][1]+.18*(value-knots[0][0]);
+    if(value>=knots[high][0])return knots[high][1]+.18*(value-knots[high][0]);
+    while(high-low>1){
+      const mid=(low+high)>>1;
+      if(value<knots[mid][0])high=mid;
+      else low=mid;
+    }
+    const [x0,y0]=knots[low],[x1,y1]=knots[high];
+    return mix(y0,y1,(value-x0)/(x1-x0));
+  };
+}
+
+function fitGamut(samples,reference) {
+  const toLab=bytes=>Array.from({length:bytes.length/3},(_,i)=>rgbToOklab(bytes[i*3],bytes[i*3+1],bytes[i*3+2]));
+  const source=toLab(samples),target=toLab(reference);
+  const grid=[];
+  for(let r=0;r<gamutGridSize;r++)for(let g=0;g<gamutGridSize;g++)for(let b=0;b<gamutGridSize;b++){
+    const step=255/(gamutGridSize-1);
+    grid.push(rgbToOklab(Math.round(r*step),Math.round(g*step),Math.round(b*step)));
+  }
+  // Match projected distributions along several axes to preserve relationships
+  // between hue, chroma and lightness, including the area each color occupies.
+  const directions=[[1,0,0],[0,1,0],[0,0,1],[0,1,1],[0,1,-1],
+    [1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[1,1,1],[1,-1,1],[1,1,-1],[1,-1,-1]];
+  const projections=directions.map(direction=>{
+    const [x,y,z]=direction.map(value=>value/Math.hypot(...direction));
+    const project=([L,a,b])=>L*x+a*y+b*z;
+    return {x,y,z,project,desired:gamutPercentiles(Float64Array.from(target,project))};
+  });
+  const mapped=[...source,...grid];
+  for(let pass=0;pass<3;pass++){
+    for(const {x,y,z,project,desired} of projections){
+      const transfer=gamutTransfer(gamutPercentiles(Float64Array.from(source,project)),desired);
+      for(const lab of mapped){
+        const value=project(lab),change=.65*(transfer(value)-value);
+        lab[0]+=change*x;lab[1]+=change*y;lab[2]+=change*z;
+      }
+    }
+  }
+  const lut=new Uint8ClampedArray(grid.length*3);
+  grid.forEach((lab,i)=>lut.set(gamutRgb(...lab),i*3));
+  return lut;
+}
+
+function applyGamut(target,lut) {
+  if(!lut)return;
+  const ctx=target.getContext('2d'),frame=ctx.getImageData(0,0,target.width,target.height),{data}=frame;
+  const gStride=gamutGridSize*3,rStride=gamutGridSize*gStride;
+  for(let i=0;i<data.length;i+=4){
+    const r=data[i],g=data[i+1],b=data[i+2];
+    const x=gamutFractions[r],y=gamutFractions[g],z=gamutFractions[b];
+    const offset=gamutOffsets[r]*rStride+gamutOffsets[g]*gStride+gamutOffsets[b]*3;
+    for(let channel=0;channel<3;channel++){
+      const a=offset+channel,c=a+rStride;
+      const low=mix(mix(lut[a],lut[a+3],z),mix(lut[a+gStride],lut[a+gStride+3],z),y);
+      const high=mix(mix(lut[c],lut[c+3],z),mix(lut[c+gStride],lut[c+gStride+3],z),y);
+      data[i+channel]=mix(low,high,x);
+    }
+  }
+  ctx.putImageData(frame,0,0);
+}
+
+function sampleComposition() {
+  const target=document.createElement('canvas'),background=document.createElement('canvas');
+  const settings=getSettings(),[w,h]=sizes[settings.format];
+  render(background,384,Math.round(384*h/w),settings);
+  const stack=layerEditor.snapshot();
+  if(!stack.length)return sampleGamut(background);
+  // Lay out text and photos in the same coordinates as the preview and PNG.
+  target.width=w;target.height=h;
+  target.getContext('2d',{alpha:false,willReadFrequently:true}).drawImage(background,0,0,w,h);
+  layerEditor.paint(target,stack);
+  return sampleGamut(target);
+}
+
+function finishRandomization(slot) {
+  const mixing=byId('cross-enabled').checked;
+  const amount=mixing?byId('cross-amount').valueAsNumber:0;
+  const changesCanvas=!(slot==='a'&&amount===100 || slot==='b'&&amount===0);
+  if(gamutReference){
+    if(changesCanvas)gamutGrade=fitGamut(sampleComposition(),gamutReference);
+  }else gamutGrade=null;
+  schedule();
+}
+
+function setGamutLock() {
+  if(!byId('lock-gamut').checked){
+    gamutReference=null;
+    return;
+  }
+  // An input may have queued a frame immediately before the checkbox changed.
+  cancelAnimationFrame(pendingFrame);
+  renderPreview();
+  const overlay=byId('overlay');
+  gamutReference=sampleGamut(overlay.hidden?canvas:overlay);
+}
+
 const sizes={"4:5":[1080,1350],"9:16":[1080,1920]};
 const byId=id=>document.getElementById(id);
 const canvas=byId("preview");
@@ -1292,11 +1471,12 @@ const uploads={a:null,b:null};
 let currentFormat=byId('format').value;
 let cropSession=null;
 const generationHistory=[];
+let gamutReference=null,gamutGrade=null;
 const selectControls=new Map();
 let openSelect=null;
 
 function rememberGeneration() {
-  generationHistory.push({parents:structuredClone(parents),format:currentFormat,
+  generationHistory.push({grade:gamutGrade,parents:structuredClone(parents),format:currentFormat,
     uploads:Object.fromEntries(Object.entries(uploads).map(([slot,upload])=>[slot,upload ? {...upload,crops:structuredClone(upload.crops)} : null])),
     cross:byId('cross-enabled').checked,mix:['cross-amount','mutation','mix-seed'].map(id=>byId(id).value)});
   if(generationHistory.length>50)generationHistory.shift();
@@ -1307,6 +1487,7 @@ function undoGeneration() {
   const previous=generationHistory.pop();
   if(!previous)return;
   closeSelect();
+  gamutGrade=previous.grade;
   Object.assign(parents,previous.parents);Object.assign(uploads,previous.uploads);
   currentFormat=previous.format;byId('format').value=currentFormat;
   byId('cross-enabled').checked=previous.cross;
@@ -1623,17 +1804,20 @@ function setCrossLayout(enabled) {
   });
 }
 
+function renderPreview() {
+  const settings=getSettings(),[w,h]=sizes[settings.format];
+  render(canvas,384,Math.round(384*h/w),settings);
+  layerEditor.compose();
+  render(byId('a-preview'),96,Math.round(96*h/w),parentSettings('a'));
+  render(byId('b-preview'),96,Math.round(96*h/w),parentSettings('b'));
+  status.textContent='';
+}
+
 function queuePreviewRender() {
   cancelAnimationFrame(pendingFrame);
   if(layoutTransition)return;
   pendingFrame=requestAnimationFrame(()=>{
-    if(layoutTransition)return;
-    const settings=getSettings(),[w,h]=sizes[settings.format];
-    render(canvas,384,Math.round(384*h/w),settings);
-    layerEditor.compose();
-    render(byId('a-preview'),96,Math.round(96*h/w),parentSettings('a'));
-    render(byId('b-preview'),96,Math.round(96*h/w),parentSettings('b'));
-    status.textContent='';
+    if(!layoutTransition)renderPreview();
   });
 }
 
@@ -1676,7 +1860,7 @@ function randomizePalette(slot) {
   rememberGeneration();
   const random=rng(freshSeed()),palettes=Object.values(presets);
   parents[slot].colors=shuffledPalette(palettes[Math.floor(random()*palettes.length)].colors,random);
-  schedule();
+  finishRandomization(slot);
 }
 
 function randomParent(excludedKey,fixedKey) {
@@ -1711,7 +1895,7 @@ function randomizeParent(slot) {
     }
   }
   parents[slot]=next;
-  schedule();
+  finishRandomization(slot);
 }
 
 function fullRandom() {
@@ -1724,17 +1908,18 @@ function fullRandom() {
   byId('cross-amount').value=20+Math.floor(random()*61);
   byId('mutation').value=15+Math.floor(random()*86);
   byId('mix-seed').value=freshSeed();
-  schedule();
+  finishRandomization();
 }
 
 async function save() {
-  const button=byId('save'),settings=getSettings();
+  const button=byId('save'),settings=getSettings(),grade=gamutGrade;
   const [width,height]=sizes[settings.format],stack=layerEditor.snapshot();
   button.disabled=true;status.textContent='Готовлю PNG…';
   try {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const output=document.createElement('canvas');render(output,width,height,settings);
     await layerEditor.render(output,stack);
+    applyGamut(output,grade);
     const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
     if(!blob) throw new Error('PNG encoding failed');
     const cross=settings.cross;
@@ -2574,7 +2759,7 @@ for(let i=0;i<3;i++)byId('ai-card-'+i).addEventListener('click',()=>{if(aiSessio
 
 function createLayerEditor() {
   const tabs=['gradient','text','photo'];
-  const overlay=byId('overlay'),ctx=overlay.getContext('2d');
+  const overlay=byId('overlay'),ctx=overlay.getContext('2d',{willReadFrequently:true});
   const stage=overlay.parentElement,tools=byId('layer-tools');
   const artboard=tools.querySelector('.layer-artboard'),selectionFrame=tools.querySelector('.layer-frame');
   const guideX=tools.querySelector('.layer-guide-x'),guideY=tools.querySelector('.layer-guide-y');
@@ -3126,15 +3311,20 @@ function createLayerEditor() {
     const editing=activeTab!=='gradient';
     overlay.dataset.editing=String(editing);
     overlay.dataset.layers=String(layers.some(layer=>layer.type===activeTab&&layer.visible));
-    overlay.hidden=!editing&&!layers.some(layer=>layer.visible);
+    const hasLayers=layers.some(layer=>layer.visible);
+    overlay.hidden=!editing&&!hasLayers&&!gamutGrade;
     overlay.tabIndex=editing?0:-1;
     if(overlay.hidden){updateTransformControls(null);return;}
     const [width,height]=sizes[currentFormat];
     if(overlay.width!==width||overlay.height!==height){overlay.width=width;overlay.height=height;}
     ctx.clearRect(0,0,width,height);
-    if(!layers.some(layer=>layer.visible)){geometry.clear();updateTransformControls(null);return;}
+    if(!hasLayers){
+      geometry.clear();updateTransformControls(null);
+      if(!gamutGrade)return;
+    }
     ctx.drawImage(canvas,0,0,width,height);
     paint(overlay,layers,editing);
+    applyGamut(overlay,gamutGrade);
     updateTransformControls(editing?geometry.get(current()?.id):null);
   }
 
@@ -3385,6 +3575,7 @@ function createLayerEditor() {
 
   return {
     compose,
+    paint,
     handlesUndo:()=>activeTab!=='gradient',
     undo,
     snapshot:()=>layers.filter(layer=>layer.visible).map(layer=>({...layer})),
@@ -3526,8 +3717,22 @@ function snapshotProject() {
     cross:byId('cross-enabled').checked,
     mix:Object.fromEntries(projectMixFields.map(id=>[id,byId(id).valueAsNumber])),
     random:Object.fromEntries(projectRandomFields.map(id=>[id,byId(id).checked])),
+    gamut:{reference:encodeGamut(gamutReference),grade:encodeGamut(gamutGrade)},
     editor:layerEditor.snapshotProject(imageIndex),images
   };
+}
+
+function encodeGamut(values) {
+  return values?btoa(String.fromCharCode(...values)):null;
+}
+
+function readGamut(value,length,ArrayType) {
+  if(value==null)return null;
+  if(typeof value!=='string'||value.length!==4*Math.ceil(length/3))throw invalidProject();
+  let decoded;
+  try {decoded=atob(value);}catch{throw invalidProject();}
+  if(decoded.length!==length)throw invalidProject();
+  return ArrayType.from(decoded,char=>char.charCodeAt(0));
 }
 
 function invalidProject() {return Error('В файле проекта есть некорректные настройки.');}
@@ -3616,11 +3821,15 @@ async function readProject(text) {
   }
   for(const image of data.images)images.push(await readProjectImage(image));
   const gradients=Object.fromEntries(projectSlots.map(slot=>[slot,readProjectGradient(data.gradients?.[slot],imageAt)]));
-  return {format:data.format,cross:data.cross,mix,random,gradients,editor:layerEditor.readProject(data.editor,imageAt)};
+  const reference=readGamut(data.gamut?.reference,gamutSampleSize**2*3,Uint8Array);
+  const grade=readGamut(data.gamut?.grade,gamutGridSize**3*3,Uint8ClampedArray);
+  return {format:data.format,cross:data.cross,mix,random,gradients,reference,grade,editor:layerEditor.readProject(data.editor,imageAt)};
 }
 
 function applyProject(project) {
   closeSelect();
+  gamutReference=project.reference;gamutGrade=project.grade;
+  byId('lock-gamut').checked=!!gamutReference;
   for(const slot of projectSlots){
     const {settings,preset,upload}=project.gradients[slot];
     if(preset){
@@ -3685,6 +3894,7 @@ byId('mutation').addEventListener('input',schedule);
 bindSeedField(byId('mix-seed'),null,()=>14721);
 byId('format').addEventListener('change',changeFormat);
 byId('random-all').addEventListener('click',fullRandom);
+byId('lock-gamut').addEventListener('change',setGamutLock);
 byId('save').addEventListener('click',save);
 byId('save-project').addEventListener('click',saveProject);
 byId('open-project').addEventListener('click',()=>byId('project-file').click());
