@@ -110,7 +110,7 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 </style>
 </head>
 <body class="single-mode">
-<header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
+<header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="1:1">1:1 · Квадрат</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
 <output id="project-status" role="status"></output>
 <main>
 <figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div></figure>
@@ -1459,7 +1459,7 @@ function setGamutLock() {
   gamutReference=sampleGamut(overlay.hidden?canvas:overlay);
 }
 
-const sizes={"4:5":[1080,1350],"9:16":[1080,1920]};
+const sizes={"4:5":[1080,1350],"1:1":[1080,1080],"9:16":[1080,1920]};
 const byId=id=>document.getElementById(id);
 const canvas=byId("preview");
 const status=byId("status");
