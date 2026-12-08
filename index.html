@@ -49,7 +49,7 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 </style>
 <link rel="stylesheet" href="fonts/editor-fonts.css">
 <style>
-.editor-tabs{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
+.editor-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--inset)}
 .editor-tabs button{flex:1;background:transparent;border-color:transparent}
 .editor-tabs button[aria-selected=true]{background:#403a30;border-color:#74654e;color:var(--accent)}
 .editor-panel{display:grid;gap:12px;min-width:0}
@@ -107,18 +107,62 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 .layer-template{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
 .layer-template input{flex:1;min-width:130px}
 @media(max-width:519px){.layer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.layer-actions button,.template-actions button{padding-inline:7px}}
+.presentation-open{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px}
+.slide-rail{min-width:0;align-self:start;max-height:calc(100dvh - 94px);display:flex;flex-direction:column;gap:8px}
+.slide-rail[hidden],.presentation-controls[hidden],.presentation-empty[hidden],.slide-menu[hidden]{display:none}
+.slide-rail h2{color:var(--muted);font-size:12px}
+.slide-rail>button{width:100%;margin-bottom:3px}
+.presentation-empty{display:grid;gap:12px;justify-items:start;padding:20px}
+.presentation-empty p,.presentation-status{margin:0;color:var(--muted)}
+.presentation-controls{display:grid;gap:12px}
+.presentation-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.presentation-actions{display:flex;flex-wrap:wrap;gap:6px}
+.presentation-primary{background:var(--accent);border-color:var(--accent);color:#302719;font-weight:650}
+.presentation-status:empty{display:none}
+.slide-list{list-style:none;padding:0;margin:0;display:grid;gap:10px;min-width:0}
+.slide-rail .slide-list{overflow:auto;overscroll-behavior:contain;padding:4px}
+.presentation-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr))}
+.slide-card{position:relative;min-width:0;border-radius:7px}
+.slide-card[data-drop=before]{box-shadow:-3px 0 var(--accent)}
+.slide-card[data-drop=after]{box-shadow:3px 0 var(--accent)}
+.slide-rail .slide-card[data-drop=before]{box-shadow:0 -3px var(--accent)}
+.slide-rail .slide-card[data-drop=after]{box-shadow:0 3px var(--accent)}
+.slide-select{display:grid;gap:4px;width:100%;padding:5px;text-align:left;cursor:grab}
+.slide-select[aria-current=true]{border-color:var(--accent);color:var(--accent);background:#403a30}
+.slide-select canvas{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:#191d21;border-radius:3px;pointer-events:none}
+.slide-select span{padding:2px 3px;font-size:12px;font-variant-numeric:tabular-nums}
+.slide-more{position:absolute;right:5px;bottom:5px;min-height:23px;padding:0 6px;line-height:1}
+.slide-menu{position:fixed;z-index:20;display:grid;min-width:160px;padding:4px;border:1px solid var(--line);border-radius:7px;background:var(--panel);box-shadow:0 5px 24px #0007}
+.slide-menu button{text-align:left;border-color:transparent;background:transparent}
+.slide-menu button:hover:not(:disabled){background:var(--inset);border-color:var(--line)}
+.slide-menu button:disabled{cursor:default}
+@media(max-width:829px){
+  .presentation-open{grid-template-columns:minmax(0,1fr)}
+  .slide-rail{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;max-height:none;gap:6px}
+  .slide-rail .slide-list{display:flex}
+  .slide-rail .slide-card{flex:0 0 66px}
+  .slide-rail .slide-card[data-drop=before]{box-shadow:-3px 0 var(--accent)}
+  .slide-rail .slide-card[data-drop=after]{box-shadow:3px 0 var(--accent)}
+}
+@media(max-width:519px){.editor-tabs button{padding-inline:6px}.presentation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body class="single-mode">
 <header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="1:1">1:1 · Квадрат</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
 <output id="project-status" role="status"></output>
 <main>
-<figure><div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div></figure>
+<figure id="artwork">
+<aside id="slide-rail" class="slide-rail" aria-label="Страницы презентации" hidden>
+<h2>Страницы</h2><ol id="slide-strip" class="slide-list"></ol>
+<button id="slide-add-rail" type="button" aria-label="Добавить страницу" title="Добавить страницу">+</button>
+</aside>
+<div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div></figure>
 <div class="workbench">
 <div class="editor-tabs" role="tablist" aria-label="Инструменты редактора">
 <button id="tab-gradient" type="button" role="tab" aria-selected="true" aria-controls="panel-gradient">Градиент</button>
 <button id="tab-text" type="button" role="tab" aria-selected="false" aria-controls="panel-text" tabindex="-1">Текст</button>
 <button id="tab-photo" type="button" role="tab" aria-selected="false" aria-controls="panel-photo" tabindex="-1">Фото</button>
+<button id="tab-presentation" type="button" role="tab" aria-selected="false" aria-controls="panel-presentation" tabindex="-1">Презентация</button>
 </div>
 <section id="panel-gradient" class="editor-panel" role="tabpanel" aria-labelledby="tab-gradient">
 <section class="mix-panel" aria-label="Скрещивание">
@@ -131,8 +175,28 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 </section>
 <section id="panel-text" class="editor-panel" role="tabpanel" aria-labelledby="tab-text" hidden></section>
 <section id="panel-photo" class="editor-panel" role="tabpanel" aria-labelledby="tab-photo" hidden></section>
+<section id="panel-presentation" class="editor-panel" role="tabpanel" aria-labelledby="tab-presentation" hidden>
+<div id="presentation-empty" class="mix-panel presentation-empty">
+<p>Текущая картинка станет первой страницей. Презентация хранится до обновления или закрытия вкладки.</p>
+<button id="presentation-create" class="presentation-primary" type="button">Создать презентацию</button>
+</div>
+<div id="presentation-controls" class="mix-panel presentation-controls" hidden>
+<div class="presentation-bar"><h2>Страницы</h2><div class="presentation-actions">
+<button id="slide-add" type="button">+ Страница</button>
+<button id="presentation-export" class="presentation-primary" type="button">Скачать PDF</button>
+</div></div>
+<ol id="slide-grid" class="slide-list presentation-grid"></ol>
+<p id="presentation-status" class="presentation-status" role="status"></p>
+</div>
+</section>
 </div>
 </main>
+<div id="slide-menu" class="slide-menu" role="group" aria-label="Действия со страницей" hidden>
+<button type="button" data-action="duplicate">Дублировать</button>
+<button type="button" data-action="earlier">На позицию раньше</button>
+<button type="button" data-action="later">На позицию позже</button>
+<button type="button" data-action="delete">Удалить страницу</button>
+</div>
 <dialog id="crop-dialog" aria-labelledby="crop-title">
 <div class="crop-heading"><h2 id="crop-title">Обрезка изображения</h2><button id="crop-reset" type="button">По центру</button></div>
 <canvas id="crop-view" class="crop-view" width="480" height="600" tabindex="0" aria-label="Область обрезки: перетаскивайте картинку или используйте стрелки"></canvas>
@@ -1805,6 +1869,7 @@ function setCrossLayout(enabled) {
 }
 
 function renderPreview() {
+  cancelAnimationFrame(pendingFrame);pendingFrame=0;
   const settings=getSettings(),[w,h]=sizes[settings.format];
   render(canvas,384,Math.round(384*h/w),settings);
   layerEditor.compose();
@@ -1814,7 +1879,7 @@ function renderPreview() {
 }
 
 function queuePreviewRender() {
-  cancelAnimationFrame(pendingFrame);
+  cancelAnimationFrame(pendingFrame);pendingFrame=0;
   if(layoutTransition)return;
   pendingFrame=requestAnimationFrame(()=>{
     if(!layoutTransition)renderPreview();
@@ -1911,15 +1976,24 @@ function fullRandom() {
   finishRandomization();
 }
 
+function snapshotOutput() {
+  return {settings:getSettings(),stack:layerEditor.snapshot(),grade:gamutGrade};
+}
+
+async function renderOutput({settings,stack,grade}) {
+  const [width,height]=sizes[settings.format],output=document.createElement('canvas');
+  render(output,width,height,settings);
+  await layerEditor.render(output,stack);
+  applyGamut(output,grade);
+  return output;
+}
+
 async function save() {
-  const button=byId('save'),settings=getSettings(),grade=gamutGrade;
-  const [width,height]=sizes[settings.format],stack=layerEditor.snapshot();
+  const button=byId('save'),snapshot=snapshotOutput(),{settings}=snapshot;
   button.disabled=true;status.textContent='Готовлю PNG…';
   try {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const output=document.createElement('canvas');render(output,width,height,settings);
-    await layerEditor.render(output,stack);
-    applyGamut(output,grade);
+    const output=await renderOutput(snapshot);
     const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
     if(!blob) throw new Error('PNG encoding failed');
     const cross=settings.cross;
@@ -2757,8 +2831,8 @@ byId('ai-freedom').addEventListener('input',drawInspiredCandidates);
 byId('ai-detail').addEventListener('input',drawInspiredCandidates);
 for(let i=0;i<3;i++)byId('ai-card-'+i).addEventListener('click',()=>{if(aiSession){aiSession.selected=i;for(let j=0;j<3;j++)byId('ai-card-'+j).setAttribute('aria-pressed',String(i===j));}});
 
-function createLayerEditor() {
-  const tabs=['gradient','text','photo'];
+function createLayerEditor(onPreview) {
+  const editTabs=['gradient','text','photo'],tabs=[...editTabs,'presentation'];
   const overlay=byId('overlay'),ctx=overlay.getContext('2d',{willReadFrequently:true});
   const stage=overlay.parentElement,tools=byId('layer-tools');
   const artboard=tools.querySelector('.layer-artboard'),selectionFrame=tools.querySelector('.layer-frame');
@@ -2839,7 +2913,7 @@ function createLayerEditor() {
   const storageKey='gradient-studio-text-templates-v1';
   const selected={text:null,photo:null};
   const geometry=new Map(),history=[],fontLoads=new Map();
-  let activeTab='gradient',layers=[],serial=0,frame=0,drag=null,templates=[];
+  let activeTab='gradient',editTab='gradient',layers=[],serial=0,frame=0,drag=null,templates=[];
   try {
     const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
     if(Array.isArray(saved))templates=saved.filter(item=>item&&typeof item.name==='string'&&Array.isArray(item.layers));
@@ -3308,24 +3382,25 @@ function createLayerEditor() {
 
   function compose() {
     cancelAnimationFrame(frame);
-    const editing=activeTab!=='gradient';
+    const editing=activeTab==='text'||activeTab==='photo';
     overlay.dataset.editing=String(editing);
     overlay.dataset.layers=String(layers.some(layer=>layer.type===activeTab&&layer.visible));
     const hasLayers=layers.some(layer=>layer.visible);
     overlay.hidden=!editing&&!hasLayers&&!gamutGrade;
     overlay.tabIndex=editing?0:-1;
-    if(overlay.hidden){updateTransformControls(null);return;}
+    if(overlay.hidden){updateTransformControls(null);onPreview(canvas);return;}
     const [width,height]=sizes[currentFormat];
     if(overlay.width!==width||overlay.height!==height){overlay.width=width;overlay.height=height;}
     ctx.clearRect(0,0,width,height);
     if(!hasLayers){
-      geometry.clear();updateTransformControls(null);
-      if(!gamutGrade)return;
+      geometry.clear();
+      if(!gamutGrade){updateTransformControls(null);onPreview(canvas);return;}
     }
     ctx.drawImage(canvas,0,0,width,height);
     paint(overlay,layers,editing);
     applyGamut(overlay,gamutGrade);
     updateTransformControls(editing?geometry.get(current()?.id):null);
+    onPreview(overlay);
   }
 
   function queue() {
@@ -3436,7 +3511,7 @@ function createLayerEditor() {
   }
 
   stage.addEventListener('pointerdown',event=>{
-    if(event.button!==0||drag||activeTab==='gradient')return;
+    if(event.button!==0||drag||!['text','photo'].includes(activeTab))return;
     const handle=event.target.closest('.layer-handle');
     const rotate=event.target.closest('.layer-rotate-zone');
     if(!handle&&!rotate&&event.target!==overlay)return;
@@ -3501,7 +3576,7 @@ function createLayerEditor() {
   });
   document.addEventListener('keydown',event=>{
     if(event.key!=='Backspace'||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.isComposing||
-        activeTab!=='text'||drag||projectOperation==='open'||event.target.closest('input,textarea,select,[contenteditable]')||
+        activeTab!=='text'||drag||projectOperation==='open'||event.target.closest('input,textarea,select,[contenteditable],.slide-rail,.slide-menu')||
         document.querySelector('dialog[open]'))return;
     const layer=current('text');
     if(!layer)return;
@@ -3513,6 +3588,7 @@ function createLayerEditor() {
   function selectTab(type) {
     finishDrag();
     closeSelect();activeTab=type;
+    if(type!=='presentation')editTab=type;
     for(const name of tabs){
       const selected=name===type,tab=byId('tab-'+name);
       tab.setAttribute('aria-selected',String(selected));
@@ -3529,7 +3605,7 @@ function createLayerEditor() {
     const tab=byId('tab-'+type);
     tab.addEventListener('click',()=>selectTab(type));
     tab.addEventListener('keydown',event=>{
-      const next={ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2}[event.key];
+      const next={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
       if(next===undefined)return;
       event.preventDefault();
       selectTab(tabs[next]);byId('tab-'+tabs[next]).focus();
@@ -3539,7 +3615,7 @@ function createLayerEditor() {
   observer.observe(canvas);
 
   function readProject(state,imageAt) {
-    if(!tabs.includes(state?.activeTab)||!Array.isArray(state.layers)||!state.selected)throw invalidProject();
+    if(!editTabs.includes(state?.activeTab)||!Array.isArray(state.layers)||!state.selected)throw invalidProject();
     const byId=new Map();
     const stack=state.layers.map(item=>{
       const {id,type}=item??{};
@@ -3576,25 +3652,31 @@ function createLayerEditor() {
   return {
     compose,
     paint,
-    handlesUndo:()=>activeTab!=='gradient',
+    handlesUndo:()=>activeTab==='text'||activeTab==='photo',
     undo,
+    selectTab,
+    activeTab:()=>activeTab,
+    editTab:()=>editTab,
     snapshot:()=>layers.filter(layer=>layer.visible).map(layer=>({...layer})),
+    snapshotPage:()=>({activeTab:editTab,selected:{...selected},layers:layers.map(layer=>({...layer})),history:[...history]}),
     snapshotProject:imageIndex=>({
-      activeTab,selected:{...selected},
+      activeTab:editTab,selected:{...selected},
       layers:layers.map(({source,...layer})=>source?{...layer,image:imageIndex(source)}:layer)
     }),
     readProject,
-    restoreProject(state){
+    restoreProject(state,tab=state.activeTab){
       finishDrag();
-      layers=state.layers;
+      layers=state.layers.map(layer=>({...layer}));
       serial=layers.reduce((max,layer)=>Math.max(max,layer.id),0);
       Object.assign(selected,state.selected);
       history.length=0;
+      if(state.history)history.push(...state.history);
       for(const type of ['text','photo']){
         byId('panel-'+type).querySelector('.layer-note').textContent='';
         refresh(type);
       }
-      selectTab(state.activeTab);
+      editTab=state.activeTab;
+      selectTab(tab);
     },
     async render(target,stack){
       await Promise.all(stack.filter(layer=>layer.type==='text').map(loadLayerFont));
@@ -3685,6 +3767,7 @@ let projectOperation=null,pendingSourceImports=0;
 function updateProjectButtons() {
   const busy=!!projectOperation||pendingSourceImports>0;
   for(const id of ['save-project','open-project'])byId(id).disabled=busy;
+  presentation.updateButtons();
 }
 
 async function trackSourceImport(action) {
@@ -3713,12 +3796,18 @@ function snapshotProject() {
     }];
   }));
   return {
-    kind:projectKind,version:1,format:currentFormat,gradients,
-    cross:byId('cross-enabled').checked,
-    mix:Object.fromEntries(projectMixFields.map(id=>[id,byId(id).valueAsNumber])),
-    random:Object.fromEntries(projectRandomFields.map(id=>[id,byId(id).checked])),
+    kind:projectKind,version:1,...snapshotProjectControls(),gradients,
     gamut:{reference:encodeGamut(gamutReference),grade:encodeGamut(gamutGrade)},
     editor:layerEditor.snapshotProject(imageIndex),images
+  };
+}
+
+function snapshotProjectControls() {
+  return {
+    format:currentFormat,
+    cross:byId('cross-enabled').checked,
+    mix:Object.fromEntries(projectMixFields.map(id=>[id,byId(id).valueAsNumber])),
+    random:Object.fromEntries(projectRandomFields.map(id=>[id,byId(id).checked]))
   };
 }
 
@@ -3826,25 +3915,28 @@ async function readProject(text) {
   return {format:data.format,cross:data.cross,mix,random,gradients,reference,grade,editor:layerEditor.readProject(data.editor,imageAt)};
 }
 
-function applyProject(project) {
+function applyProject(project,tab=project.editor.activeTab) {
   closeSelect();
   gamutReference=project.reference;gamutGrade=project.grade;
   byId('lock-gamut').checked=!!gamutReference;
   for(const slot of projectSlots){
-    const {settings,preset,upload}=project.gradients[slot];
+    const {settings:stored,preset,upload}=project.gradients[slot];
+    const settings={...stored,colors:[...stored.colors]};
     if(preset){
       const existing=presets[settings.key];
       if(!existing)registerSmartPreset(preset,settings.key);
       else if(JSON.stringify(cleanFilePreset(existing))!==JSON.stringify(preset))settings.key=registerSmartPreset(preset);
     }
-    parents[slot]=settings;uploads[slot]=upload;
+    parents[slot]=settings;uploads[slot]=upload?{...upload,crops:{...upload.crops}}:null;
   }
   currentFormat=project.format;byId('format').value=currentFormat;
   byId('cross-enabled').checked=project.cross;
   for(const [id,value] of Object.entries(project.mix))byId(id).value=value;
   for(const [id,value] of Object.entries(project.random))byId(id).checked=value;
-  generationHistory.length=0;byId('undo').disabled=true;
-  layerEditor.restoreProject(project.editor);
+  generationHistory.length=0;
+  if(project.generationHistory)generationHistory.push(...project.generationHistory);
+  byId('undo').disabled=!generationHistory.length;
+  layerEditor.restoreProject(project.editor,tab);
   schedule();
 }
 
@@ -3878,11 +3970,290 @@ async function openProject() {
   }finally{editor.inert=false;projectOperation=null;updateProjectButtons();}
 }
 
+// PDF pages embed the rendered RGB pixels with lossless compression.
+async function buildPresentationPdf(slides,onPage) {
+  const encoder=new TextEncoder(),chunks=[],offsets=[0];
+  let length=0;
+  function append(value) {
+    const bytes=typeof value==='string'?encoder.encode(value):value;
+    chunks.push(bytes);length+=bytes.byteLength??bytes.size;
+  }
+  function object(id,body,stream) {
+    offsets[id]=length;
+    append(id+' 0 obj\n'+body);
+    if(stream){
+      append('\nstream\n');append(stream);append('\nendstream');
+    }
+    append('\nendobj\n');
+  }
+  append('%PDF-1.4\n%âãÏÓ\n');
+  object(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  const pageIds=slides.map((_,index)=>3+index*3);
+  object(2,'<< /Type /Pages /Count '+slides.length+' /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] >>');
+  for(const [index,slide] of slides.entries()){
+    onPage(index+1);
+    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    const output=await renderOutput(slide),{width,height}=output;
+    const pixels=output.getContext('2d').getImageData(0,0,width,height).data;
+    const rgb=new Uint8Array(width*height*3);
+    for(let i=0,j=0;i<pixels.length;i+=4,j+=3){
+      rgb[j]=pixels[i];rgb[j+1]=pixels[i+1];rgb[j+2]=pixels[i+2];
+    }
+    output.width=0;
+    const compressed=await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).blob();
+    const id=pageIds[index],w=width*.75,h=height*.75;
+    const content=encoder.encode('q\n'+w+' 0 0 '+h+' 0 0 cm\n/Slide Do\nQ\n');
+    object(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /Slide '+(id+2)+' 0 R >> >> /Contents '+(id+1)+' 0 R >>');
+    object(id+1,'<< /Length '+content.length+' >>',content);
+    object(id+2,'<< /Type /XObject /Subtype /Image /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Width '+width+' /Height '+height+' /Length '+compressed.size+' >>',compressed);
+  }
+  const xref=length;
+  append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
+  for(const offset of offsets.slice(1))append(String(offset).padStart(10,'0')+' 00000 n \n');
+  append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(chunks,{type:'application/pdf'});
+}
+
+function createPresentation() {
+  const pages=[],lists=[byId('slide-strip'),byId('slide-grid')];
+  const menu=byId('slide-menu'),notice=byId('presentation-status');
+  let active=null,menuCard=null,dragged=null,dropCard=null,exporting=false;
+  const busy=()=>exporting||!!projectOperation||pendingSourceImports>0;
+
+  function snapshotPage() {
+    const gradients=Object.fromEntries(projectSlots.map(slot=>{
+      const {colors,...parent}=parents[slot],upload=uploads[slot];
+      return [slot,{settings:{...parent,colors:[...colors]},upload:upload?{...upload,crops:{...upload.crops}}:null}];
+    }));
+    return {
+      ...snapshotProjectControls(),gradients,editor:layerEditor.snapshotPage(),
+      reference:gamutReference,grade:gamutGrade,generationHistory:[...generationHistory]
+    };
+  }
+
+  function rememberPage() {
+    active.state=snapshotPage();
+    active.output=snapshotOutput();
+    if(pendingFrame||layoutTransition)renderPreview();
+    else layerEditor.compose();
+  }
+
+  function drawThumbnail(target,source) {
+    const width=180,height=Math.round(width*source.height/source.width);
+    if(target.width!==width||target.height!==height){target.width=width;target.height=height;}
+    target.getContext('2d',{alpha:false}).drawImage(source,0,0,width,height);
+  }
+
+  function updatePreview(source) {
+    if(!active)return;
+    drawThumbnail(active.thumbnail,source);
+    for(const thumbnail of active.previews)drawThumbnail(thumbnail,active.thumbnail);
+  }
+
+  function redrawLists() {
+    closeMenu();
+    byId('artwork').classList.toggle('presentation-open',!!active);
+    byId('slide-rail').hidden=!active;
+    byId('presentation-empty').hidden=!!active;
+    byId('presentation-controls').hidden=!active;
+    for(const page of pages)page.previews=[];
+    for(const list of lists)list.replaceChildren(...pages.map((page,index)=>{
+      const card=document.createElement('li');
+      card.className='slide-card';card.page=page;
+      const number=index+1;
+      card.innerHTML='<button class="slide-select" type="button" draggable="true"><canvas aria-hidden="true"></canvas><span></span></button>'+
+        '<button class="slide-more" type="button" aria-controls="slide-menu" aria-expanded="false">⋯</button>';
+      const select=card.firstElementChild,more=card.lastElementChild,thumbnail=select.firstElementChild;
+      select.setAttribute('aria-label','Редактировать страницу '+number);
+      select.setAttribute('aria-current',String(page===active));
+      select.lastElementChild.textContent=number;
+      more.setAttribute('aria-label','Действия со страницей '+number);
+      page.previews.push(thumbnail);
+      if(page.thumbnail.width)drawThumbnail(thumbnail,page.thumbnail);
+      return card;
+    }));
+    updateButtons();
+  }
+
+  function updateButtons() {
+    const disabled=busy();
+    for(const id of ['presentation-create','slide-add','slide-add-rail','presentation-export'])byId(id).disabled=disabled;
+    for(const list of lists)for(const button of list.querySelectorAll('button'))button.disabled=disabled;
+    if(disabled)closeMenu();
+  }
+
+  function addPage(after,state,thumbnail) {
+    const page={state,thumbnail:document.createElement('canvas'),previews:[]};
+    page.thumbnail.width=0;
+    if(thumbnail?.width)drawThumbnail(page.thumbnail,thumbnail);
+    pages.splice(after+1,0,page);
+    return page;
+  }
+
+  function showPage(page,view,focusTab=true) {
+    if(page!==active){
+      if(active)rememberPage();
+      active=page;
+      applyProject(page.state,view);
+      renderPreview();
+    }else layerEditor.selectTab(view??layerEditor.editTab());
+    redrawLists();
+    if(focusTab)byId('tab-'+layerEditor.activeTab()).focus();
+    const strip=lists[0],card=strip.children[pages.indexOf(page)];
+    card?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
+  }
+
+  function create() {
+    if(busy()||active)return;
+    active=addPage(-1,snapshotPage());
+    renderPreview();
+    redrawLists();
+    byId('slide-add').focus();
+  }
+
+  function add() {
+    if(busy()||!active)return;
+    const state=snapshotPage();
+    state.editor={activeTab:'gradient',layers:[],selected:{text:null,photo:null}};
+    state.generationHistory=[];
+    showPage(addPage(pages.indexOf(active),state),'gradient');
+  }
+
+  function closeMenu(restoreFocus=false) {
+    if(!menuCard)return;
+    const toggle=menuCard.lastElementChild;
+    toggle.setAttribute('aria-expanded','false');
+    menuCard=null;menu.hidden=true;
+    if(restoreFocus)toggle.focus();
+  }
+
+  function openMenu(card,x,y) {
+    closeMenu();
+    if(busy())return;
+    const index=pages.indexOf(card.page);
+    menuCard=card;
+    card.lastElementChild.setAttribute('aria-expanded','true');
+    menu.hidden=false;
+    menu.querySelector('[data-action=earlier]').disabled=index===0;
+    menu.querySelector('[data-action=later]').disabled=index===pages.length-1;
+    menu.style.left=Math.max(4,Math.min(x,innerWidth-menu.offsetWidth-4))+'px';
+    menu.style.top=Math.max(4,Math.min(y,innerHeight-menu.offsetHeight-4))+'px';
+    menu.firstElementChild.focus({preventScroll:true});
+  }
+
+  function movePage(page,to,list) {
+    const from=pages.indexOf(page);
+    if(from!==to){pages.splice(from,1);pages.splice(to,0,page);redrawLists();}
+    list.children[to]?.firstElementChild.focus({preventScroll:true});
+  }
+
+  menu.addEventListener('click',event=>{
+    const action=event.target.dataset.action;
+    if(!action||!menuCard||busy())return;
+    const {page,parentElement:list}=menuCard,index=pages.indexOf(page);
+    closeMenu();
+    if(action==='duplicate'){
+      if(page===active)rememberPage();
+      const state={...page.state,generationHistory:[],editor:{...page.state.editor,history:[]}};
+      const copy=addPage(index,state,page.thumbnail);
+      const inOverview=layerEditor.activeTab()==='presentation';
+      showPage(copy,inOverview?'presentation':undefined,!inOverview);
+      if(inOverview)list.children[index+1].firstElementChild.focus();
+    }else if(action==='delete'){
+      pages.splice(index,1);
+      if(page===active){
+        active=null;
+        const next=pages[Math.min(index,pages.length-1)];
+        if(next){showPage(next,layerEditor.activeTab()==='presentation'?'presentation':undefined,false);}
+        else{layerEditor.selectTab('presentation');redrawLists();byId('presentation-create').focus();}
+      }else redrawLists();
+      list.children[Math.min(index,pages.length-1)]?.firstElementChild.focus();
+    }else movePage(page,index+(action==='earlier'?-1:1),list);
+  });
+  document.addEventListener('pointerdown',event=>{if(!menu.contains(event.target)&&!menuCard?.contains(event.target))closeMenu();});
+  document.addEventListener('focusin',event=>{if(!menu.contains(event.target)&&!menuCard?.contains(event.target))closeMenu();});
+  window.addEventListener('resize',()=>closeMenu());
+  menu.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();closeMenu(true);}
+  });
+
+  function clearDrop() {
+    if(dropCard)delete dropCard.dataset.drop;
+    dropCard=null;
+  }
+
+  for(const list of lists){
+    list.addEventListener('click',event=>{
+      const card=event.target.closest('.slide-card');
+      if(!card||busy())return;
+      if(event.target.closest('.slide-more')){
+        if(menuCard===card){closeMenu(true);return;}
+        const rect=card.lastElementChild.getBoundingClientRect();
+        openMenu(card,rect.left,rect.bottom+4);
+      }else showPage(card.page);
+    });
+    list.addEventListener('contextmenu',event=>{
+      const card=event.target.closest('.slide-card');
+      if(!card||busy())return;
+      event.preventDefault();
+      openMenu(card,event.clientX,event.clientY);
+    });
+    list.addEventListener('dragstart',event=>{
+      const card=event.target.closest('.slide-card');
+      if(!card||busy()){event.preventDefault();return;}
+      closeMenu();
+      dragged=card.page;
+      event.dataTransfer.effectAllowed='move';
+      event.dataTransfer.setData('text/plain',card.firstElementChild.getAttribute('aria-label'));
+    });
+    list.addEventListener('dragover',event=>{
+      const card=event.target.closest('.slide-card');
+      clearDrop();
+      if(!dragged||!card||card.page===dragged||busy())return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect='move';
+      const rect=card.getBoundingClientRect(),vertical=list===lists[0]&&!matchMedia('(max-width:829px)').matches;
+      const before=vertical?event.clientY<rect.top+rect.height/2:event.clientX<rect.left+rect.width/2;
+      card.dataset.drop=before?'before':'after';dropCard=card;
+    });
+    list.addEventListener('dragleave',event=>{if(!list.contains(event.relatedTarget))clearDrop();});
+    list.addEventListener('drop',event=>{
+      if(!dragged||!dropCard||!list.contains(dropCard)||busy())return;
+      event.preventDefault();
+      const from=pages.indexOf(dragged),target=pages.indexOf(dropCard.page);
+      const insertion=target+(dropCard.dataset.drop==='after'?1:0);
+      const page=dragged;dragged=null;clearDrop();
+      movePage(page,insertion-Number(from<insertion),list);
+    });
+  }
+  document.addEventListener('dragend',()=>{dragged=null;clearDrop();});
+
+  async function exportPdf() {
+    if(busy()||!active)return;
+    rememberPage();
+    const slides=pages.map(page=>page.output);
+    exporting=true;updateButtons();
+    try {
+      const pdf=await buildPresentationPdf(slides,page=>{notice.textContent='Готовлю PDF · '+page+' из '+slides.length;});
+      downloadFile(pdf,'gradient-presentation.pdf');
+      notice.textContent='PDF передан браузеру.';
+    }catch(error){
+      console.error(error);notice.textContent='Не удалось создать PDF.';
+    }finally{exporting=false;updateButtons();}
+  }
+  byId('presentation-create').addEventListener('click',create);
+  byId('slide-add').addEventListener('click',add);
+  byId('slide-add-rail').addEventListener('click',add);
+  byId('presentation-export').addEventListener('click',exportPdf);
+  return {updatePreview,updateButtons};
+}
+
 restoreSmartPresets();
 
 buildPanel('a');buildPanel('b');
 for(const select of document.querySelectorAll('select'))enhanceSelect(select);
-const layerEditor=createLayerEditor();
+const layerEditor=createLayerEditor(source=>presentation.updatePreview(source));
+const presentation=createPresentation();
 enableNumberDragging();
 byId('undo').addEventListener('click',undoGeneration);
 const parentLayoutObserver=new ResizeObserver(updateParentLayout);
