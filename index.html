@@ -234,9 +234,17 @@ details summary{cursor:pointer;color:var(--muted);padding:6px 0}
 @media(min-width:830px){.slide-rail{max-height:calc(100dvh - 262px)}.presentation-open{align-items:start}}
 @media(min-width:830px) and (max-width:1200px){.slide-rail{max-height:calc(100dvh - 320px)}}
 @media(min-width:830px) and (max-width:1100px){.presentation-open{grid-template-columns:74px minmax(0,1fr)}}
+#cloudPanel{width:min(560px,95vw)}
+#cloudPanel .row,#projectList{margin-top:12px}
+#cloudPanel input{flex:1}
+#projectList{display:grid;gap:6px;max-height:32vh;overflow:auto}
+#projectList button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#syncMessage,#importNote{font-size:13px;color:var(--muted)}
+body.shared #draft{display:block;max-width:180px;white-space:normal}
+body.shared #draft,body.shared #cloudButton{color:var(--accent)}
 </style></head>
 <body class="single-mode">
-<header><h1>Градиентная студия</h1><select id="theme" aria-label="Тема"><option value="milk">Молоко</option><option value="powder">Пудра</option><option value="graphite">Графит</option></select><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="1:1">1:1 · Квадрат</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Отменить правку страницы (⌘ Z)">↶ Назад</button><button id="redo" disabled title="Повторить правку (⌘ ⇧ Z)">↷</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="draft"></span><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
+<header><h1>Градиентная студия</h1><select id="theme" aria-label="Тема"><option value="milk">Молоко</option><option value="powder">Пудра</option><option value="graphite">Графит</option></select><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="1:1">1:1 · Квадрат</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Отменить правку страницы (⌘ Z)">↶ Назад</button><button id="redo" disabled title="Повторить правку (⌘ ⇧ Z)">↷</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><button id="cloudButton" hidden>Общая студия</button><span id="draft" role="status"></span><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
 <output id="project-status" role="status"></output>
 <main>
 <figure id="artwork">
@@ -332,6 +340,20 @@ details summary{cursor:pointer;color:var(--muted);padding:6px 0}
 <dialog id="gallery"><div class="row"><h2 id="galleryTitle"></h2><button onclick="this.closest('dialog').close()">Закрыть</button></div>
 <div class="row" id="folders" hidden><input id="folder" value="Избранное" maxlength="60" placeholder="Название коллекции" aria-label="Коллекция" list="folderList"><datalist id="folderList"></datalist><button id="keep" class="primary">Сохранить страницу</button><button id="showFolder">Показать</button></div><div class="tiles" id="items"></div></dialog>
 <dialog id="fit"><div class="row"><select id="view" aria-label="Примерка"><option>Телефон</option><option>Визитка</option><option>Книга</option><option>Открытка</option><option>Упаковка</option><option>Лента</option></select><button onclick="this.closest('dialog').close()">Закрыть</button></div><div id="scene"></div></dialog>
+<dialog id="cloudPanel">
+<div class="row"><h2 class="studio-title">Общая студия</h2><button onclick="this.closest('dialog').close()">Закрыть</button></div>
+<div class="row"><span id="syncMessage" role="status"></span><button id="syncNow">Обновить</button><button id="copyStudio">Скопировать ссылку</button></div>
+<p>Текущая работа сохраняется автоматически. Дайте ей имя, чтобы оставить отдельную копию.</p>
+<div class="row"><input type="text" id="projectName" maxlength="80" placeholder="Название проекта" aria-label="Название проекта"><button id="saveNamed" class="primary">Сохранить копию</button></div>
+<div id="projectList"></div>
+<hr><button id="importBrowser">Перенести работы из этого браузера</button>
+<p id="importNote">Добавит старые коллекции, черновик, шаблоны и пресеты с этого устройства.</p>
+</dialog>
+<script>
+if(location.protocol==='file:'&&!location.hash){
+  document.write('<script src="studio-address.js"><\/script>');
+}
+</script>
 <script>
 "use strict";
 const presets = {
@@ -1854,7 +1876,7 @@ function syncPanel(slot) {
   byId(slot+'-shape').value=parent.shape;
   byId(slot+'-export-preset').disabled=!(parent.shape==='extracted'&&parentSettings(slot).preset.smart);
   byId(slot+'-keep-preset').disabled=byId(slot+'-export-preset').disabled;
-  byId(slot+'-keep-preset').textContent='Запомнить в браузере';
+  byId(slot+'-keep-preset').textContent=studioLink?'В общую студию':'Запомнить в браузере';
   byId(slot+'-count').closest('label').querySelector('span').textContent=parentSettings(slot).preset.trace?'Детализация':'Число форм';
   byId(slot+'-edge').closest('label').querySelector('span').textContent=parentSettings(slot).preset.trace?'Точность контуров':'Резкость';
   byId(slot+'-seed').value=parent.seed;
@@ -2378,6 +2400,7 @@ function restoreSmartPresets() {
 }
 
 function saveSmartPresets() {
+  if(studioLink){markCloud();return true;}
   try {localStorage.setItem(smartStorage,JSON.stringify(Object.entries(presets).filter(([key,p])=>p.smart&&savedSmartKeys.has(key))));return true;}
   catch(error){console.warn('Could not persist imported presets',error);return false;}
 }
@@ -2877,7 +2900,7 @@ function saveCurrentPreset(slot) {
     presets[key]=p;savedSmartKeys.add(key);const saved=saveSmartPresets();
     if(!saved&&!wasSaved)savedSmartKeys.delete(key);
     setParent(slot,key);
-    requestAnimationFrame(()=>status.textContent=saved?'Пресет сохранён в библиотеке браузера.':'Браузер не разрешил сохранить библиотеку. Можно скачать файл настроек.');
+    requestAnimationFrame(()=>status.textContent=saved?'Пресет добавлен в библиотеку.':'Браузер не разрешил сохранить библиотеку. Можно скачать файл настроек.');
   }catch(error){status.textContent=error.message;}
 }
 function presetFileDocument(slot) {return {kind:'gradient-studio-preset',version:1,preset:snapshotPreset(slot)};}
@@ -2898,7 +2921,7 @@ async function importPresetFile(slot) {
   try {
     if(file.size>16*1024*1024)throw Error('Файл пресета слишком большой: максимум 16 МБ.');
     installFilePreset(slot,parsePresetFile(await file.text()),false);
-    requestAnimationFrame(()=>status.textContent='Пресет загружен на эту вкладку. Кнопка «Запомнить в браузере» сохранит его для следующего открытия студии.');
+    requestAnimationFrame(()=>status.textContent='Пресет загружен на эту вкладку. Сохраните его в библиотеке для следующего открытия студии.');
   }catch(error){status.textContent=error instanceof SyntaxError?'Не удалось прочитать JSON-файл пресета.':error.message;}
   finally{input.value='';}
 }
@@ -2995,7 +3018,7 @@ function createLayerEditor(onPreview) {
   const geometry=new Map(),fontLoads=new Map();
   let activeTab='gradient',editTab='gradient',layers=[],serial=0,frame=0,drag=null,templates=[];
   try {
-    const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
+    const saved=studioLink?[]:JSON.parse(localStorage.getItem(storageKey)||'[]');
     if(Array.isArray(saved))templates=saved.filter(item=>item&&typeof item.name==='string'&&Array.isArray(item.layers));
   } catch(error) {
     console.warn('Не удалось прочитать шаблоны текста',error);
@@ -3224,12 +3247,14 @@ function createLayerEditor(onPreview) {
     } else if(item)next.splice(Number(select.value),1);
     else return;
     try {
-      localStorage.setItem(storageKey,JSON.stringify(next));templates=next;
+      if(!studioLink)localStorage.setItem(storageKey,JSON.stringify(next));
+      templates=next;
+      if(studioLink)markCloud();
       refreshTemplates();
       select.value=action==='save-template'?String(templates.length-1):'';
       if(action==='save-template')input.value='';
       refreshTemplates();
-      notice.textContent=action==='save-template'?'Шаблон сохранён в этом браузере':'Шаблон удалён';
+      notice.textContent=action==='save-template'?'Шаблон сохранён':'Шаблон удалён';
     } catch(error){notice.textContent='Браузер не смог сохранить изменения в шаблонах';}
   }
 
@@ -3715,6 +3740,8 @@ function createLayerEditor(onPreview) {
   return {
     compose,
     paint,
+    templates:()=>structuredClone(templates),
+    setTemplates(saved){templates=structuredClone(saved);refreshTemplates();},
     textTemplate:text=>({...defaults.text,id:1,text}),
     dragging:()=>!!drag,
     selectTab,
@@ -4587,6 +4614,288 @@ function travel(step){
   cursor+=step;lastKey=fingerprint(entry.state);moving=null;
   applyProject(entry.state,layerEditor.activeTab());renderPreview();timelineButtons();
 }
+// The private part of a studio URL stays in the fragment, outside the GitHub request.
+const studioLink = location.hash.match(/^#studio=([\w-]{43})$/)?.[1] ||
+  (location.protocol==='file:' ? window.sharedStudioAddress?.split('#studio=')[1] : null);
+const studioEndpoint = 'https://script.google.com/macros/s/AKfycbwEb7Koyf_H8eXxHw4C-R_Bhh7USbdRRd1WnGSFpnsfTar0TqceJWTzt401P4MTsevE/exec';
+const cloud = {
+  revision:0, base:null, busy:false, applying:false, loaded:false, dirty:false,
+  changed:0, retry:0, projects:[], cache:'studio-offline-'+studioLink
+};
+const sameData=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const cloudText=new TextEncoder();
+async function cloudKey(){
+  const raw=await crypto.subtle.digest('SHA-256',cloudText.encode('studio-data:'+studioLink));
+  return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+}
+async function packStudio(data){
+  const stream=new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'));
+  const packed=await new Response(stream).arrayBuffer();
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await cloudKey(),packed);
+  const bytes=new Uint8Array(await new Blob([iv,encrypted]).arrayBuffer());
+  let encoded='';
+  for(let i=0;i<bytes.length;i+=24576)encoded+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)));
+  return encoded;
+}
+async function unpackStudio(data){
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  const packed=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},await cloudKey(),bytes.slice(12));
+  const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const state=await new Response(stream).json();
+  if(state.schema!==1)throw Error('format');
+  return state;
+}
+async function cloudRequest(request){
+  const abort=new AbortController();
+  const timer=setTimeout(()=>abort.abort(),60000);
+  try{
+    const response=await fetch(studioEndpoint,{
+      method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:abort.signal,
+      body:JSON.stringify({...request,link:studioLink})
+    });
+    if(!response.ok)throw Error('network');
+    const result=await response.json();
+    if(result.error)throw Error(result.error);
+    if(!Number.isSafeInteger(result.version))throw Error('format');
+    return result;
+  }finally{clearTimeout(timer);}
+}
+function studioSnapshot(){
+  return {
+    schema:1,draft:snapshotProject(),library,projects:[...cloud.projects],
+    theme:byId('theme').value,templates:layerEditor.templates(),
+    smart:[...savedSmartKeys].map(key=>[key,presets[key]])
+  };
+}
+function cloudStatus(text){
+  byId('draft').textContent=text;
+  byId('syncMessage').textContent=text;
+}
+function mergeItems(base,local,remote,key){
+  const original=new Map(base.map(v=>[key(v),v]));
+  const result=new Map(remote.map(v=>[key(v),v]));
+  const localKeys=new Set(local.map(key));
+  for(const [id,value] of original){
+    if(!localKeys.has(id)&&sameData(result.get(id),value))result.delete(id);
+  }
+  for(const value of local){
+    const id=key(value);
+    if(!sameData(value,original.get(id)))result.set(id,value);
+  }
+  return [...result.values()];
+}
+function mergeStudio(base,local,remote){
+  const result={...remote};
+  for(const group of ['library','projects'])result[group]=mergeItems(base[group],local[group],remote[group],x=>x.id);
+  result.smart=mergeItems(base.smart,local.smart,remote.smart,x=>x[0]);
+  result.templates=mergeItems(base.templates,local.templates,remote.templates,x=>x.name);
+  if(local.theme!==base.theme)result.theme=local.theme;
+  if(!sameData(local.draft,base.draft)){
+    if(!sameData(remote.draft,base.draft)&&!sameData(remote.draft,local.draft)){
+      result.projects.push({id:crypto.randomUUID(),name:'Другая версия · '+new Date().toLocaleString('ru'),draft:remote.draft});
+    }
+    result.draft=local.draft;
+  }
+  return result;
+}
+async function applyStudio(state){
+  const previousReady=ready;
+  cloud.applying=true;
+  const surfaces=[document.querySelector('main'),document.querySelector('header'),...document.querySelectorAll('dialog[open]')];
+  const previous=surfaces.map(el=>el.inert);
+  surfaces.forEach(el=>el.inert=true);
+  try{
+    ready=false;
+    for(const [key,preset] of state.smart){
+      if(!/^smart-[a-z0-9-]+$/.test(key)||!validSmartPreset(preset))continue;
+      if(!presets[key])registerSmartPreset(preset,key);
+      else presets[key]=preset;
+      savedSmartKeys.add(key);
+    }
+    if(!cloud.loaded||!sameData(state.draft,snapshotProject()))await loadBook(state.draft);
+    library=state.library;
+    cloud.projects=[...state.projects];
+    layerEditor.setTemplates(state.templates);
+    byId('theme').value=state.theme;
+    document.documentElement.dataset.theme=state.theme;
+    if(byId('gallery').open&&!byId('folders').hidden)listFavorites();
+    showProjects();
+    syncArt();
+  }finally{
+    ready=previousReady;
+    if(ready)recordState();
+    cloud.applying=false;
+    surfaces.forEach((el,i)=>el.inert=previous[i]);
+  }
+}
+function queueBackup(){
+  const entry={revision:cloud.revision,base:cloud.base,pending:cloud.dirty?studioSnapshot():null};
+  return storage('put',entry,cloud.cache).catch(()=>{});
+}
+function markCloud(){
+  if(!ready||cloud.applying)return;
+  cloud.dirty=true;cloud.changed++;
+  cloudStatus('Сохраняю…');
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>syncCloud(),700);
+}
+function editingStudio(){
+  return projectOperation||pendingSourceImports||painting||layerEditor.dragging()||
+    document.querySelector('#crop-dialog[open],#smart-dialog[open],#ai-dialog[open]');
+}
+async function syncCloud(refresh=false){
+  if(!studioLink||cloud.busy||cloud.applying||!ready||(!refresh&&!cloud.dirty))return;
+  clearTimeout(cloud.retry);
+  if(editingStudio()){
+    cloud.retry=setTimeout(()=>syncCloud(refresh),1200);
+    return;
+  }
+  cloud.busy=true;
+  const tick=cloud.changed;
+  try{
+    if(cloud.dirty)await queueBackup();
+    if(refresh||!cloud.loaded){
+      const remote=await cloudRequest({op:'read'});
+      if(tick!==cloud.changed||editingStudio()){
+        cloud.retry=setTimeout(()=>syncCloud(true),1500);
+        return;
+      }
+      if(remote.version>cloud.revision){
+        const state=await unpackStudio(remote.data);
+        if(tick!==cloud.changed||editingStudio()){
+          cloud.retry=setTimeout(()=>syncCloud(true),1500);return;
+        }
+        const merged=cloud.dirty?mergeStudio(cloud.base,studioSnapshot(),state):state;
+        await applyStudio(merged);
+        cloud.base=state;
+        cloud.revision=remote.version;
+      }else if(remote.version<cloud.revision)throw Error('version');
+      cloud.loaded=true;
+    }
+    if(cloud.dirty){
+      const state=studioSnapshot();
+      if(!sameData(state,cloud.base)){
+        const data=await packStudio(state);
+        if(data.length>30000000)throw Error('size');
+        const result=await cloudRequest({op:'write',id:crypto.randomUUID(),version:cloud.revision,data});
+        cloud.revision=result.version;
+        cloud.base=state;
+      }
+      cloud.dirty=tick!==cloud.changed;
+    }
+    if(!cloud.dirty){
+      cloudStatus(cloud.revision?'Сохранено в облаке':'Облако подключено');
+      await queueBackup();
+    }
+  }catch(error){
+    const message={denied:'Проверьте ссылку студии',size:'Студия больше 30 МБ · сохраните проект в файл',
+      conflict:'Объединяю изменения…',version:'Проверьте версию хранилища'};
+    cloudStatus(message[error.message]||(cloud.dirty?'Не отправлено · повторю':'Облако недоступно · повторю'));
+    if(!['size','denied','version'].includes(error.message)){
+      cloud.retry=setTimeout(()=>syncCloud(true),error.message==='conflict'?300:15000);
+    }
+  }finally{
+    cloud.busy=false;
+    if(tick!==cloud.changed&&cloud.dirty){
+      clearTimeout(saveTimer);saveTimer=setTimeout(()=>syncCloud(true),700);
+    }
+  }
+}
+function showProjects(){
+  const list=byId('projectList');
+  list.replaceChildren();
+  for(const project of [...cloud.projects].reverse()){
+    const button=document.createElement('button');
+    button.textContent=project.name;
+    button.onclick=async()=>{
+      try{
+        const prior=snapshotProject();
+        await loadBook(project.draft);
+        if(!sameData(prior,project.draft)&&!cloud.projects.some(p=>sameData(p.draft,prior))){
+          cloud.projects.push({id:crypto.randomUUID(),name:'Предыдущая работа · '+new Date().toLocaleString('ru'),draft:prior});
+        }
+        byId('cloudPanel').close();markCloud();
+      }catch{cloudStatus('Не удалось открыть проект');}
+    };
+    list.append(button);
+  }
+}
+function legacyList(key){
+  try{
+    const value=JSON.parse(localStorage.getItem(key)||'[]');
+    return Array.isArray(value)?value:[];
+  }catch{return [];}
+}
+async function importBrowser(){
+  const old=await storage('get','favorites')||[];
+  const draft=await storage('get','draft');
+  const next=studioSnapshot();
+  const templates=legacyList('gradient-studio-text-templates-v1');
+  const smart=legacyList(smartStorage);
+  for(const item of old){
+    if(!next.library.some(x=>x.folder===item.folder&&sameData(x.page,item.page))){
+      next.library=[...next.library,{...item,id:crypto.randomUUID()}];
+    }
+  }
+  if(draft&&cloud.revision&&!sameData(draft,next.draft)&&!next.projects.some(p=>sameData(p.draft,draft))){
+    next.projects=[...next.projects,{id:crypto.randomUUID(),name:'Из браузера · '+new Date().toLocaleString('ru'),draft}];
+  }
+  for(const item of templates){
+    if(!item||!Array.isArray(item.layers)||next.templates.some(t=>sameData(t.layers,item.layers)&&t.name.startsWith(item.name)))continue;
+    let name=item.name;
+    while(next.templates.some(t=>t.name===name))name+=' · копия';
+    next.templates=[...next.templates,{...item,name}];
+  }
+  for(const pair of smart){
+    if(!Array.isArray(pair)||!validSmartPreset(pair[1])||next.smart.some(x=>sameData(x[1],pair[1])))continue;
+    next.smart.push(next.smart.some(x=>x[0]===pair[0])?['smart-'+crypto.randomUUID(),pair[1]]:pair);
+  }
+  if(draft&&!cloud.revision)next.draft=draft;
+  await applyStudio(next);markCloud();
+  byId('importNote').textContent='В коллекциях — '+library.length+'. Проекты и шаблоны перенесены.';
+  await syncCloud();
+}
+async function startCloud(){
+  byId('cloudButton').hidden=false;
+  byId('cloudButton').onclick=()=>{showProjects();byId('cloudPanel').showModal();syncCloud(true);};
+  byId('syncNow').onclick=()=>syncCloud(true);
+  byId('copyStudio').onclick=async()=>{
+    const url='https://aidarkhusnutdinov.github.io/gradient-studio/#studio='+studioLink;
+    try{
+      await navigator.clipboard.writeText(url);
+      byId('copyStudio').textContent='Ссылка скопирована';
+    }catch{prompt('Ссылка на общую студию',url);}
+  };
+  byId('saveNamed').onclick=()=>{
+    const input=byId('projectName');
+    cloud.projects.push({id:crypto.randomUUID(),name:input.value.trim()||new Date().toLocaleString('ru'),draft:snapshotProject()});
+    input.value='';showProjects();markCloud();syncCloud();
+  };
+  byId('importBrowser').onclick=async()=>{
+    try{await importBrowser();}catch{byId('importNote').textContent='Не удалось прочитать данные этого браузера.';}
+  };
+  byId('presentation-empty').querySelector('p').textContent='Текущая картинка станет первой страницей. Все страницы сохраняются в общей студии.';
+  cloudStatus('Открываю облако…');
+  const cached=await storage('get',cloud.cache).catch(()=>null);
+  if(cached){
+    cloud.revision=cached.revision;
+    cloud.base=cached.base;
+    cloud.dirty=!!cached.pending;
+    await applyStudio(cached.pending||cached.base);
+  }else cloud.base=studioSnapshot();
+  ready=true;
+  await syncCloud(true);
+  window.addEventListener('online',()=>syncCloud(true));
+  window.addEventListener('focus',()=>syncCloud(true));
+
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncCloud(true);});
+  window.addEventListener('beforeunload',event=>{
+    if(cloud.dirty){queueBackup();event.preventDefault();event.returnValue='';}
+  });
+  setInterval(()=>{if(!document.hidden&&!cloud.dirty&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea'))syncCloud(true);},90000);
+}
+
 const db=new Promise((resolve,reject)=>{
   const request=indexedDB.open('gradient-studio-library',1);
   request.onupgradeneeded=()=>request.result.createObjectStore('studio');
@@ -4603,6 +4912,10 @@ async function storage(method,...args){
 async function persist(){
   clearTimeout(saveTimer);
   if(!ready||restoring||projectOperation==='open')return;
+  if(studioLink){
+    if(cloud.dirty)await queueBackup();
+    return syncCloud();
+  }
   try{
     await storage('put',snapshotProject(),'draft');
     byId('draft').textContent='Сохранено в браузере';
@@ -4610,6 +4923,7 @@ async function persist(){
 }
 function saveSoon(){
   if(!ready||restoring)return;
+  if(studioLink){markCloud();return;}
   byId('draft').textContent='Сохраняю…';clearTimeout(saveTimer);saveTimer=setTimeout(persist,650);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();});
@@ -4637,10 +4951,15 @@ function listFavorites(){
   if(!items.children.length)items.textContent='Здесь пока пусто.';
 }
 async function updateLibrary(next){
+  if(studioLink){
+    library=next.map(item=>item.id?item:{...item,id:crypto.randomUUID()});
+    listFavorites();markCloud();await syncCloud();return;
+  }
   try{await storage('put',next,'favorites');library=next;listFavorites();}
   catch{byId('galleryTitle').textContent='Недостаточно места для коллекции';}
 }
 function favorites(save){
+  if(studioLink)syncCloud(true);
   byId('galleryTitle').textContent='Мои коллекции';byId('folders').hidden=false;
   byId('folder').value=save?'Избранное':'';
   listFavorites();byId('gallery').showModal();
@@ -4714,10 +5033,11 @@ function series(){
 }
 async function initStudio(){
   const theme=byId('theme');
-  try{theme.value=localStorage.getItem('studio-theme')||'milk';}catch{}
+  try{theme.value=studioLink?'milk':localStorage.getItem('studio-theme')||'milk';}catch{}
   document.documentElement.dataset.theme=theme.value;
   theme.onchange=()=>{
     document.documentElement.dataset.theme=theme.value;
+    if(studioLink){markCloud();return;}
     try{localStorage.setItem('studio-theme',theme.value);}catch{}
   };
   byId('redo').onclick=()=>travel(1);
@@ -4792,6 +5112,10 @@ async function initStudio(){
   document.querySelector('main').inert=true;
   document.querySelector('header').inert=true;
   try{
+    if(studioLink){
+      document.body.classList.add('shared');
+      await startCloud();return;
+    }
     library=await storage('get','favorites')||[];
     const draft=await storage('get','draft');
     if(draft){await loadBook(draft);byId('draft').textContent='Черновик восстановлен';}
@@ -4799,11 +5123,16 @@ async function initStudio(){
   finally{
     document.querySelector('main').inert=false;
     document.querySelector('header').inert=false;
+    cloud.applying=true;
     ready=true;resetTimeline();schedule();
+    cloud.applying=false;
   }
 }
 
-restoreSmartPresets();
+window.addEventListener('hashchange',()=>{
+  if(location.hash.startsWith('#studio=')||studioLink)location.reload();
+});
+if(!studioLink)restoreSmartPresets();
 
 buildPanel('a');buildPanel('b');
 for(const select of document.querySelectorAll('select:not(#theme,#mood,#material,#tool,#view)'))enhanceSelect(select);
