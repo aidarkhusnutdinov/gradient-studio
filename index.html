@@ -237,7 +237,7 @@ details summary{cursor:pointer;color:var(--muted);padding:6px 0}
 #cloudPanel{width:min(560px,95vw)}
 #cloudPanel .row,#projectList{margin-top:12px}
 #cloudPanel input{flex:1}
-#projectList{display:grid;gap:6px;max-height:32vh;overflow:auto}
+#backups,#projectList{display:grid;gap:6px;max-height:32vh;overflow:auto}
 #projectList button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #syncMessage,#importNote{font-size:13px;color:var(--muted)}
 body.shared #draft{display:block;max-width:180px;white-space:normal}
@@ -346,6 +346,7 @@ body.shared #draft,body.shared #cloudButton{color:var(--accent)}
 <p>Текущая работа сохраняется автоматически. Дайте ей имя, чтобы оставить отдельную копию.</p>
 <div class="row"><input type="text" id="projectName" maxlength="80" placeholder="Название проекта" aria-label="Название проекта"><button id="saveNamed" class="primary">Сохранить копию</button></div>
 <div id="projectList"></div>
+<details id="historyPanel"><summary>Резервные копии студии</summary><div id="backups"></div></details>
 <hr><button id="importBrowser">Перенести работы из этого браузера</button>
 <p id="importNote">Добавит старые коллекции, черновик, шаблоны и пресеты с этого устройства.</p>
 </dialog>
@@ -3947,6 +3948,7 @@ async function readProjectImage(data) {
     if(image.naturalWidth!==width||image.naturalHeight!==height)throw error();
     const source=document.createElement('canvas');source.width=width;source.height=height;
     source.getContext('2d').drawImage(image,0,0);
+    encodedImages.set(source,data);
     return source;
   }catch{throw error();}
 }
@@ -4622,7 +4624,12 @@ const cloud = {
   revision:0, base:null, busy:false, applying:false, loaded:false, dirty:false,
   changed:0, retry:0, projects:[], cache:'studio-offline-'+studioLink
 };
-const sameData=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function sameData(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&sameData(a[key],b[key]));
+}
 const cloudText=new TextEncoder();
 async function cloudKey(){
   const raw=await crypto.subtle.digest('SHA-256',cloudText.encode('studio-data:'+studioLink));
@@ -4661,6 +4668,199 @@ async function cloudRequest(request){
     return result;
   }finally{clearTimeout(timer);}
 }
+// The index points to immutable records. A failed transfer never replaces the live index.
+const knownRecords=new Map();
+const imageRefs=new Map();
+const partSize=1800000;
+async function recordHash(group,text){
+  const digest=await crypto.subtle.digest('SHA-256',cloudText.encode(studioLink+':'+group+':'+text));
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function rememberRef(ref){
+  if(knownRecords.has(ref.hash))return;
+  knownRecords.set(ref.hash,ref);
+  await storage('put',ref,'record:'+ref.hash).catch(()=>{});
+}
+async function rememberRecord(ref,text){
+  await rememberRef(ref);
+  for(let i=0;i<ref.parts.length;i++){
+    const chunk=text.slice(i*partSize,(i+1)*partSize);
+    await storage('put',chunk,'part:'+ref.parts[i]).catch(()=>{});
+  }
+}
+async function storeRecord(group,value){
+  const text=JSON.stringify(value);
+  const hash=await recordHash(group,text);
+  if(knownRecords.has(hash))return knownRecords.get(hash);
+  const saved=await storage('get','record:'+hash).catch(()=>null);
+  if(saved?.hash===hash&&saved.group===group&&saved.parts?.length){
+    knownRecords.set(hash,saved);
+    return saved;
+  }
+  const parts=[];
+  for(let start=0;start<text.length;start+=partSize){
+    const chunk=text.slice(start,start+partSize);
+    const data=await packStudio({schema:1,chunk});
+    const result=await cloudRequest({op:'part',group,name:hash+'-'+parts.length,data});
+    if(!result.part)throw Error('missing');
+    parts.push(result.part);
+  }
+  const ref={hash,parts,group};
+  await rememberRecord(ref,text);
+  return ref;
+}
+async function readRecords(refs){
+  const ids=[...new Set(refs.flatMap(ref=>ref.parts))];
+  const chunks=new Map();
+  for(const id of ids){
+    const cached=await storage('get','part:'+id).catch(()=>null);
+    if(typeof cached==='string')chunks.set(id,cached);
+  }
+  const missing=ids.filter(id=>!chunks.has(id));
+  while(missing.length){
+    const result=await cloudRequest({op:'parts',parts:missing.slice(0,18)});
+    if(!result.parts?.length)throw Error('missing');
+    for(const data of result.parts){
+      const {chunk}=await unpackStudio(data);
+      const id=missing.shift();
+      if(typeof chunk!=='string')throw Error('format');
+      chunks.set(id,chunk);
+      await storage('put',chunk,'part:'+id).catch(()=>{});
+    }
+  }
+  const records=[];
+  for(const ref of refs){
+    const text=ref.parts.map(id=>chunks.get(id)).join('');
+    if(await recordHash(ref.group,text)!==ref.hash)throw Error('format');
+    await rememberRef(ref);
+    records.push(JSON.parse(text));
+  }
+  return records;
+}
+async function mapImages(book,transform){
+  if(book.version===2){
+    const pages=[];
+    for(const page of book.pages)pages.push(await mapImages(page,transform));
+    return {...book,pages};
+  }
+  const images=[];
+  for(const image of book.images)images.push(await transform(image));
+  return {...book,images};
+}
+async function storePhoto(image){
+  if(typeof image!=='string')return image;
+  if(imageRefs.size>24)imageRefs.clear();
+  if(!imageRefs.has(image)){
+    const ref=await storeRecord('photos',image);
+    imageRefs.set(image,ref);
+  }
+  return imageRefs.get(image);
+}
+async function fetchPhoto(ref){
+  if(typeof ref==='string')return ref;
+  if(!studioLink||ref?.group!=='photos')throw Error('format');
+  const [image]=await readRecords([ref]);
+  if(imageRefs.size>24)imageRefs.clear();
+  imageRefs.set(image,ref);
+  return image;
+}
+async function saveIndex(state){
+  const index={schema:1,layout:2,theme:state.theme};
+  index.draft=await storeRecord('projects',await mapImages(state.draft,storePhoto));
+  for(const group of ['projects','library','templates','smart']){
+    index[group]=[];
+    for(const item of state[group]){
+      if(item.remote&&(group==='library'||group==='projects')){
+        index[group].push(item.remote);
+        continue;
+      }
+      let value=item;
+      if(group==='projects')value={...item,draft:await mapImages(item.draft,storePhoto)};
+      if(group==='library')value={...item,page:await mapImages(item.page,storePhoto)};
+      const ref=await storeRecord(group,value);
+      if(group==='projects')index[group].push({...ref,id:item.id,name:item.name});
+      else if(group==='library')index[group].push({...ref,id:item.id,folder:item.folder});
+      else index[group].push(ref);
+    }
+  }
+  return packStudio(index);
+}
+async function readIndex(data){
+  const index=await unpackStudio(data);
+  if(!index.layout)return index;
+  if(index.layout!==2)throw Error('format');
+  const state={schema:1,theme:index.theme};
+  // Open the draft immediately. Archived work and thumbnails load on demand.
+  const groups=['templates','smart'];
+  for(const group of ['projects','library']){
+    if(index[group].some(ref=>!ref.id))groups.push(group);
+    else state[group]=index[group].map(ref=>({id:ref.id,folder:ref.folder,name:ref.name,remote:ref}));
+  }
+  const records=await readRecords([index.draft,...groups.flatMap(group=>index[group])]);
+  state.draft=await mapImages(records[0],fetchPhoto);
+  let offset=1;
+  for(const group of groups){
+    state[group]=records.slice(offset,offset+index[group].length);
+    offset+=index[group].length;
+  }
+  return state;
+}
+async function resolveWork(item){
+  if(!item.remote)return item;
+  const [record]=await readRecords([item.remote]);
+  return record;
+}
+async function loadThumbnails(entries){
+  for(let i=0;i<entries.length;i+=12){
+    const batch=entries.slice(i,i+12).filter(({image})=>image.isConnected);
+    if(!batch.length)return;
+    try{
+      const records=await readRecords(batch.map(({item})=>item.remote));
+      records.forEach((record,j)=>batch[j].image.src=record.thumb);
+    }catch{
+      for(const {item,image} of batch){
+        try{image.src=(await resolveWork(item)).thumb;}
+        catch{image.alt='Миниатюра недоступна';}
+      }
+    }
+  }
+}
+async function listBackups(){
+  const list=byId('backups');
+  list.textContent='Загружаю версии…';
+  try{
+    const result=await cloudRequest({op:'history'});
+    list.replaceChildren();
+    for(const item of result.entries.slice(1)){
+      const button=document.createElement('button');
+      const label=item.legacy?'До переноса':'Версия '+item.version;
+      button.textContent=label+' · '+new Date(item.time).toLocaleString('ru');
+      button.onclick=async()=>{
+        if(cloud.busy||cloud.dirty||editingStudio()){
+          cloudStatus('Дождитесь сохранения текущих изменений');return;
+        }
+        if(!confirm('Восстановить всю студию? Текущая версия останется в истории.'))return;
+        cloud.busy=true;
+        const tick=cloud.changed;
+        let restored=false;
+        try{
+          cloudStatus('Восстанавливаю…');
+          const old=await cloudRequest({op:'previous',version:item.version});
+          const state=await readIndex(old.data);
+          if(tick!==cloud.changed||editingStudio())throw Error('busy');
+          await applyStudio(state);
+          markCloud();restored=true;
+        }catch{cloudStatus('Не удалось восстановить версию');}
+        finally{cloud.busy=false;}
+        if(restored||cloud.dirty)await syncCloud(true);
+        if(restored)await listBackups();
+      };
+      list.append(button);
+    }
+    if(!list.children.length)list.textContent='Здесь появятся предыдущие версии.';
+  }catch{list.textContent='Не удалось загрузить версии. Попробуйте ещё раз.';}
+}
+
 function studioSnapshot(){
   return {
     schema:1,draft:snapshotProject(),library,projects:[...cloud.projects],
@@ -4707,6 +4907,9 @@ async function applyStudio(state){
   surfaces.forEach(el=>el.inert=true);
   try{
     ready=false;
+    for(const key of savedSmartKeys){
+      if(!state.smart.some(([id])=>id===key))savedSmartKeys.delete(key);
+    }
     for(const [key,preset] of state.smart){
       if(!/^smart-[a-z0-9-]+$/.test(key)||!validSmartPreset(preset))continue;
       if(!presets[key])registerSmartPreset(preset,key);
@@ -4755,31 +4958,36 @@ async function syncCloud(refresh=false){
   const tick=cloud.changed;
   try{
     if(cloud.dirty)await queueBackup();
+    let migrationSource=null;
     if(refresh||!cloud.loaded){
-      const remote=await cloudRequest({op:'read'});
+      const remote=await cloudRequest({op:'head',version:cloud.revision});
       if(tick!==cloud.changed||editingStudio()){
         cloud.retry=setTimeout(()=>syncCloud(true),1500);
         return;
       }
-      if(remote.version>cloud.revision){
-        const state=await unpackStudio(remote.data);
+      if(remote.version>cloud.revision||remote.legacy&&remote.data){
+        const state=await readIndex(remote.data);
         if(tick!==cloud.changed||editingStudio()){
           cloud.retry=setTimeout(()=>syncCloud(true),1500);return;
         }
+        if(remote.legacy&&!cloud.dirty)migrationSource=state;
         const merged=cloud.dirty?mergeStudio(cloud.base,studioSnapshot(),state):state;
         await applyStudio(merged);
         cloud.base=state;
         cloud.revision=remote.version;
       }else if(remote.version<cloud.revision)throw Error('version');
       cloud.loaded=true;
+      cloud.migrating=!!remote.legacy;
+      if(cloud.migrating)cloud.dirty=true;
     }
     if(cloud.dirty){
-      const state=studioSnapshot();
-      if(!sameData(state,cloud.base)){
-        const data=await packStudio(state);
-        if(data.length>30000000)throw Error('size');
-        const result=await cloudRequest({op:'write',id:crypto.randomUUID(),version:cloud.revision,data});
+      const state=migrationSource||studioSnapshot();
+      if(cloud.migrating||!sameData(state,cloud.base)){
+        cloudStatus(cloud.migrating?'Переношу в новое хранилище…':'Сохраняю изменения…');
+        const data=await saveIndex(state);
+        const result=await cloudRequest({op:'commit',id:crypto.randomUUID(),version:cloud.revision,data});
         cloud.revision=result.version;
+        cloud.migrating=false;
         cloud.base=state;
       }
       cloud.dirty=tick!==cloud.changed;
@@ -4789,10 +4997,10 @@ async function syncCloud(refresh=false){
       await queueBackup();
     }
   }catch(error){
-    const message={denied:'Проверьте ссылку студии',size:'Студия больше 30 МБ · сохраните проект в файл',
+    const message={upgrade:'Обновите страницу для синхронизации',denied:'Проверьте ссылку студии',missing:'Не удалось загрузить часть работы',
       conflict:'Объединяю изменения…',version:'Проверьте версию хранилища'};
     cloudStatus(message[error.message]||(cloud.dirty?'Не отправлено · повторю':'Облако недоступно · повторю'));
-    if(!['size','denied','version'].includes(error.message)){
+    if(!['upgrade','denied','version'].includes(error.message)){
       cloud.retry=setTimeout(()=>syncCloud(true),error.message==='conflict'?300:15000);
     }
   }finally{
@@ -4811,8 +5019,9 @@ function showProjects(){
     button.onclick=async()=>{
       try{
         const prior=snapshotProject();
-        await loadBook(project.draft);
-        if(!sameData(prior,project.draft)&&!cloud.projects.some(p=>sameData(p.draft,prior))){
+        const draft=await mapImages((await resolveWork(project)).draft,fetchPhoto);
+        await loadBook(draft);
+        if(!sameData(prior,draft)&&!cloud.projects.some(p=>sameData(p.draft,prior))){
           cloud.projects.push({id:crypto.randomUUID(),name:'Предыдущая работа · '+new Date().toLocaleString('ru'),draft:prior});
         }
         byId('cloudPanel').close();markCloud();
@@ -4834,12 +5043,14 @@ async function importBrowser(){
   const templates=legacyList('gradient-studio-text-templates-v1');
   const smart=legacyList(smartStorage);
   for(const item of old){
-    if(!next.library.some(x=>x.folder===item.folder&&sameData(x.page,item.page))){
-      next.library=[...next.library,{...item,id:crypto.randomUUID()}];
+    const id=await recordHash('import-page',JSON.stringify([item.folder,item.page]));
+    if(!next.library.some(x=>x.id===id||x.folder===item.folder&&sameData(x.page,item.page))){
+      next.library=[...next.library,{...item,id}];
     }
   }
-  if(draft&&cloud.revision&&!sameData(draft,next.draft)&&!next.projects.some(p=>sameData(p.draft,draft))){
-    next.projects=[...next.projects,{id:crypto.randomUUID(),name:'Из браузера · '+new Date().toLocaleString('ru'),draft}];
+  const importedId=draft&&await recordHash('import-book',JSON.stringify(draft));
+  if(draft&&cloud.revision&&!sameData(draft,next.draft)&&!next.projects.some(p=>p.id===importedId||sameData(p.draft,draft))){
+    next.projects=[...next.projects,{id:importedId,name:'Из браузера · '+new Date().toLocaleString('ru'),draft}];
   }
   for(const item of templates){
     if(!item||!Array.isArray(item.layers)||next.templates.some(t=>sameData(t.layers,item.layers)&&t.name.startsWith(item.name)))continue;
@@ -4860,6 +5071,7 @@ async function startCloud(){
   byId('cloudButton').hidden=false;
   byId('cloudButton').onclick=()=>{showProjects();byId('cloudPanel').showModal();syncCloud(true);};
   byId('syncNow').onclick=()=>syncCloud(true);
+  byId('historyPanel').ontoggle=event=>{if(event.target.open)listBackups();};
   byId('copyStudio').onclick=async()=>{
     const url='https://aidarkhusnutdinov.github.io/gradient-studio/#studio='+studioLink;
     try{
@@ -4930,15 +5142,21 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();}
 window.addEventListener('pagehide',persist);
 let library=[];
 function listFavorites(){
-  const items=byId('items'),name=byId('folder').value.trim();
+  const items=byId('items'),name=byId('folder').value.trim(),thumbnails=[];
   items.replaceChildren();
   byId('folderList').replaceChildren(...Array.from(new Set(library.map(x=>x.folder)),folder=>new Option(folder,folder)));
   for(const item of library.filter(x=>!name||x.folder===name)){
     const card=document.createElement('div'),image=new Image(),button=document.createElement('button');
-    image.src=item.thumb;image.style.width='100%';image.alt=item.folder;
+    if(item.remote)thumbnails.push({item,image});
+    else image.src=item.thumb;
+    image.style.width='100%';image.alt=item.folder;
     button.append(image,document.createTextNode(item.folder));
     button.onclick=async()=>{
-      try{applyProject(await readProject(JSON.stringify(item.page)));byId('gallery').close();renderPreview();}
+      try{
+        const page=await mapImages((await resolveWork(item)).page,fetchPhoto);
+        applyProject(await readProject(JSON.stringify(page)));
+        byId('gallery').close();renderPreview();
+      }
       catch{projectStatus.textContent='Не удалось открыть страницу.';}
     };
     const remove=document.createElement('button');remove.textContent='Удалить';
@@ -4949,6 +5167,7 @@ function listFavorites(){
     card.append(button,remove);items.append(card);
   }
   if(!items.children.length)items.textContent='Здесь пока пусто.';
+  else loadThumbnails(thumbnails);
 }
 async function updateLibrary(next){
   if(studioLink){
