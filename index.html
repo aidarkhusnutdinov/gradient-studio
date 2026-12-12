@@ -342,7 +342,8 @@ body.shared #draft,body.shared #cloudButton{color:var(--accent)}
 <dialog id="fit"><div class="row"><select id="view" aria-label="Примерка"><option>Телефон</option><option>Визитка</option><option>Книга</option><option>Открытка</option><option>Упаковка</option><option>Лента</option></select><button onclick="this.closest('dialog').close()">Закрыть</button></div><div id="scene"></div></dialog>
 <dialog id="cloudPanel">
 <div class="row"><h2 class="studio-title">Общая студия</h2><button onclick="this.closest('dialog').close()">Закрыть</button></div>
-<div class="row"><span id="syncMessage" role="status"></span><button id="syncNow">Обновить</button><button id="copyStudio">Скопировать ссылку</button></div>
+<div class="row"><span id="syncMessage" role="status"></span><button id="syncNow">Обновить</button><button id="copyStudio">Скопировать личную ссылку</button></div>
+<p>На новом устройстве откройте личную ссылку один раз. После этого в том же браузере можно пользоваться закладкой с окончанием #milausha.</p>
 <p>Текущая работа сохраняется автоматически. Дайте ей имя, чтобы оставить отдельную копию.</p>
 <div class="row"><input type="text" id="projectName" maxlength="80" placeholder="Название проекта" aria-label="Название проекта"><button id="saveNamed" class="primary">Сохранить копию</button></div>
 <div id="projectList"></div>
@@ -4617,12 +4618,37 @@ function travel(step){
   applyProject(entry.state,layerEditor.activeTab());renderPreview();timelineButtons();
 }
 // The private part of a studio URL stays in the fragment, outside the GitHub request.
-const studioLink = location.hash.match(/^#studio=([\w-]{43})$/)?.[1] ||
-  (location.protocol==='file:' ? window.sharedStudioAddress?.split('#studio=')[1] : null);
+const studioHome='https://aidarkhusnutdinov.github.io/gradient-studio/';
+let studioLink=null,studioCode=null;
+async function shortCode(link){
+  const digest=await crypto.subtle.digest('SHA-256',cloudText.encode('milausha-link-v1:'+link));
+  return btoa(String.fromCharCode(...new Uint8Array(digest,0,12))).replaceAll('+','-').replaceAll('/','_');
+}
+async function resolveStudioAddress(){
+  const hash=location.hash;
+  const legacy=hash.match(/^#studio=([\w-]{43})$/);
+  if(legacy)return legacy[1];
+  if(!hash.startsWith('#milausha')){
+    if(hash.startsWith('#studio='))throw Error('Invalid address');
+    return location.protocol==='file:'?window.sharedStudioAddress?.split('#studio=')[1]:null;
+  }
+  const code=hash==='#milausha'?localStorage.getItem('milausha-address'):hash.match(/^#milausha-([\w-]{16})$/)?.[1];
+  if(!code)throw Error('Missing address');
+  // The public page contains only the encrypted address. The code stays in the URL fragment.
+  const sealed=Uint8Array.from(atob('JBxRS2XlFDhSIcTdvgF6m1L7o1PsFB8I1HSsOa32joUpaH1uYve0ThXl6cBwSmV4diA3wTWqJFpoABkwU1Kf2JGusBww0nK/gEGPXUVpy04/42BUX7am'),c=>c.charCodeAt(0));
+  const material=await crypto.subtle.importKey('raw',cloudText.encode(code),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey(
+    {name:'PBKDF2',salt:sealed.slice(0,16),iterations:600000,hash:'SHA-256'},
+    material,{name:'AES-GCM',length:256},false,['decrypt']
+  );
+  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:sealed.slice(16,28)},key,sealed.slice(28));
+  return new TextDecoder().decode(decoded);
+}
+
 const studioEndpoint = 'https://script.google.com/macros/s/AKfycbwEb7Koyf_H8eXxHw4C-R_Bhh7USbdRRd1WnGSFpnsfTar0TqceJWTzt401P4MTsevE/exec';
 const cloud = {
   revision:0, base:null, busy:false, applying:false, loaded:false, dirty:false,
-  changed:0, retry:0, projects:[], cache:'studio-offline-'+studioLink
+  changed:0, retry:0, projects:[], cache:null
 };
 function sameData(a,b){
   if(a===b)return true;
@@ -4977,6 +5003,14 @@ async function syncCloud(refresh=false){
         cloud.revision=remote.version;
       }else if(remote.version<cloud.revision)throw Error('version');
       cloud.loaded=true;
+      if(location.protocol==='https:'&&studioCode){
+        try{
+          localStorage.setItem('milausha-address',studioCode);
+          if(location.hash!=='#milausha')history.replaceState(null,'','#milausha');
+        }catch{
+          // Keep the full link when a browser blocks persistent storage.
+        }
+      }
       cloud.migrating=!!remote.legacy;
       if(cloud.migrating)cloud.dirty=true;
     }
@@ -5073,7 +5107,7 @@ async function startCloud(){
   byId('syncNow').onclick=()=>syncCloud(true);
   byId('historyPanel').ontoggle=event=>{if(event.target.open)listBackups();};
   byId('copyStudio').onclick=async()=>{
-    const url='https://aidarkhusnutdinov.github.io/gradient-studio/#studio='+studioLink;
+    const url=studioHome+'#milausha-'+studioCode;
     try{
       await navigator.clipboard.writeText(url);
       byId('copyStudio').textContent='Ссылка скопирована';
@@ -5349,36 +5383,63 @@ async function initStudio(){
 }
 
 window.addEventListener('hashchange',()=>{
-  if(location.hash.startsWith('#studio=')||studioLink)location.reload();
+  if(/^#(?:studio=|milausha)/.test(location.hash)||studioLink)location.reload();
 });
-if(!studioLink)restoreSmartPresets();
+let layerEditor,presentation;
+async function openStudio(){
+  const main=document.querySelector('main'),header=document.querySelector('header');
+  main.inert=header.inert=true;
+  try{
+    studioLink=await resolveStudioAddress();
+    if(studioLink){
+      studioCode=await shortCode(studioLink);
+      cloud.cache='studio-offline-'+studioLink;
+      document.title='Студия Миләүшә';
+    }
+  }catch{
+    main.style.display='none';
+    header.querySelector('.header-actions').style.display='none';
+    byId('theme').hidden=true;
+    projectStatus.style.cssText='text-align:center;font-size:16px;padding:48px 24px';
+    projectStatus.textContent=location.hash==='#milausha'
+      ?'Чтобы открыть студию Миләүшә в этом браузере, сначала перейдите по личной ссылке из Dropbox.'
+      :'Не удалось открыть студию. Проверьте, что ссылка из Dropbox скопирована целиком.';
+    return;
+  }
+  startEditor();
+}
 
-buildPanel('a');buildPanel('b');
-for(const select of document.querySelectorAll('select:not(#theme,#mood,#material,#tool,#view)'))enhanceSelect(select);
-const layerEditor=createLayerEditor(source=>{
-  presentation.updatePreview(source);
-  if(!layerEditor.dragging())recordState();
-});
-const presentation=createPresentation();
-enableNumberDragging();
+function startEditor(){
+  if(!studioLink)restoreSmartPresets();
 
-const parentLayoutObserver=new ResizeObserver(updateParentLayout);
-parentLayoutObserver.observe(byId('parents'));parentLayoutObserver.observe(byId('parent-b'));
-window.addEventListener('resize',updateParentLayout);
-for(const id of [...projectRandomFields,'lock-gamut'])byId(id).addEventListener('change',()=>queueMicrotask(recordState));
-byId('cross-enabled').addEventListener('change',schedule);
-byId('cross-amount').addEventListener('input',schedule);
-byId('mutation').addEventListener('input',schedule);
-bindSeedField(byId('mix-seed'),null,()=>14721);
-byId('format').addEventListener('change',changeFormat);
-byId('random-all').addEventListener('click',fullRandom);
-byId('lock-gamut').addEventListener('change',setGamutLock);
-byId('save').addEventListener('click',save);
-byId('save-project').addEventListener('click',saveProject);
-byId('open-project').addEventListener('click',()=>byId('project-file').click());
-byId('project-file').addEventListener('change',openProject);
-byId('cross-enabled').checked=false;
-initStudio();
+  buildPanel('a');buildPanel('b');
+  for(const select of document.querySelectorAll('select:not(#theme,#mood,#material,#tool,#view)'))enhanceSelect(select);
+  layerEditor=createLayerEditor(source=>{
+    presentation.updatePreview(source);
+    if(!layerEditor.dragging())recordState();
+  });
+  presentation=createPresentation();
+  enableNumberDragging();
+
+  const parentLayoutObserver=new ResizeObserver(updateParentLayout);
+  parentLayoutObserver.observe(byId('parents'));parentLayoutObserver.observe(byId('parent-b'));
+  window.addEventListener('resize',updateParentLayout);
+  for(const id of [...projectRandomFields,'lock-gamut'])byId(id).addEventListener('change',()=>queueMicrotask(recordState));
+  byId('cross-enabled').addEventListener('change',schedule);
+  byId('cross-amount').addEventListener('input',schedule);
+  byId('mutation').addEventListener('input',schedule);
+  bindSeedField(byId('mix-seed'),null,()=>14721);
+  byId('format').addEventListener('change',changeFormat);
+  byId('random-all').addEventListener('click',fullRandom);
+  byId('lock-gamut').addEventListener('change',setGamutLock);
+  byId('save').addEventListener('click',save);
+  byId('save-project').addEventListener('click',saveProject);
+  byId('open-project').addEventListener('click',()=>byId('project-file').click());
+  byId('project-file').addEventListener('change',openProject);
+  byId('cross-enabled').checked=false;
+  initStudio();
+}
+openStudio();
 
 </script>
 </body>
