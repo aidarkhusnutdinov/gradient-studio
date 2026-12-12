@@ -146,9 +146,97 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 }
 @media(max-width:519px){.editor-tabs button{padding-inline:6px}.presentation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-</head>
+<style>:root{color-scheme:light;--base:#f8f6f1;--panel:#fffefa;--inset:#fff;--line:#e4deda;--ink:#332a31;--muted:#715f68;--accent:#873d58;--wash:#f6e8ed;--on:#fff;font-size:14px}
+:root[data-theme=powder]{--base:#fbeef1;--panel:#fff9fa;--line:#ecd4dc;--accent:#943d60;--wash:#f6dce6}
+:root[data-theme=graphite]{color-scheme:dark;--base:#202428;--panel:#2a2f34;--inset:#23272b;--line:#495058;--ink:#f0f1f2;--muted:#c0c6ce;--accent:#eccb94;--wash:#403a30;--on:#302719}
+header{background:var(--panel);padding:10px 2vw;flex-wrap:wrap}
+h1{font:normal 26px Georgia,serif;letter-spacing:-.04em}
+h1::before{content:'✿';color:var(--accent);margin-right:9px}
+button,select,.select-trigger,input[type=number]{border-radius:11px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{cursor:default}
+#save,.random-all,.presentation-primary,.crop-apply,.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+.random-parent,.editor-tabs button[aria-selected=true],button[aria-pressed=true],.slide-select[aria-current=true],.select-option[aria-selected=true],.select-option:hover,.select-option:focus,.smart-choice[aria-pressed=true]{background:var(--wash);color:var(--accent);border-color:var(--accent)}
+.parent[data-slot] h2,.layer-add{color:var(--accent)}
+.editor-tabs,.parent,.mix-panel,dialog{border-radius:15px}
+.editor-tabs{padding:5px;background:var(--panel)}
+.parent-body{gap:12px;padding:14px}
+.parent-preview{border-radius:9px;cursor:pointer}
+.range,.field,.random-option,.source-actions button{font-size:13px}
+input[type=color]{height:38px;border:0;padding:0;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch{border-radius:8px;border:1px solid #8883}
+main{grid-template-columns:minmax(0,1.15fr) minmax(540px,1fr);padding:18px 2vw;gap:2vw}
+figure{top:12px;min-width:0}
+.stage{height:calc(100dvh - 262px);min-height:290px}
+#preview{filter:drop-shadow(0 6px 10px #48303911)}
+#dock{grid-column:1/-1;display:grid;gap:9px;margin-top:12px}
+.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.row>*{width:auto}
+#dock .row{justify-content:center}
+#dock button{border-radius:22px}
+#variants,.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+#variants{width:min(100%,520px);margin:auto}
+#variants button,.tiles button{padding:0;overflow:hidden;min-width:0;white-space:normal;border-radius:10px}
+.tiles canvas,#variants canvas{display:block;width:100%;height:72px;object-fit:cover}
+#variants button[aria-pressed=true],.tiles button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.tiles span{display:block;font-size:12px;padding:7px}
+#gallery{width:min(850px,96vw)}
+#gallery .tiles{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));margin-top:16px}
+#gallery canvas{height:120px}
+#featured canvas{height:68px}
+#gallery h2,.studio-title{font:21px Georgia,serif;margin-right:auto}
+#atelier{display:grid;gap:11px}
+#atelier select,.row select{flex:1;min-width:120px}
+#atelier label{display:flex;align-items:center;gap:6px;flex:1}
+#atelier input[type=range]{width:85px}
+#brushColor{width:38px}
+.lock-row{display:grid;grid-template-columns:repeat(5,1fr) 28px;gap:5px;margin-top:-10px}
+.lock-row button{font-size:11px;min-height:27px;padding:2px;border:0;background:transparent;color:var(--muted)}
+.lock-row button[aria-pressed=true]{background:var(--wash);color:var(--accent)}
+details summary{cursor:pointer;color:var(--muted);padding:6px 0}
+#draft{font-size:12px;color:var(--muted)}
+#stageNote{color:var(--muted);font-size:12px;text-align:center;margin:0}
+#stageNote:empty,.row[hidden],#dock[hidden],#variants:empty{display:none}
+#fit{width:min(740px,96vw)}
+#scene{height:min(58vh,540px);display:flex;justify-content:center;align-items:center;background:var(--base);margin:14px auto;overflow:hidden;border-radius:14px}
+#scene canvas{max-width:85%;max-height:90%;object-fit:cover;box-shadow:6px 12px 22px #24161c30}
+#scene[data-view="Телефон"] canvas{height:90%;aspect-ratio:9/19;border:8px solid #282329;border-radius:32px}
+#scene[data-view="Визитка"] canvas{width:65%;aspect-ratio:1.75;transform:rotate(-9deg)}
+#scene[data-view="Книга"] canvas{height:76%;aspect-ratio:2/3;border-left:10px solid #473c42;transform:perspective(900px) rotateY(-19deg);box-shadow:5px 4px #fff,8px 7px #cfc7be,14px 20px 24px #24161c30}
+#scene[data-view="Открытка"] canvas{height:70%;border:12px solid white;transform:rotate(8deg)}
+#scene[data-view="Упаковка"] canvas{height:72%;aspect-ratio:1/2;border-top:26px solid #ceb999;border-right:16px solid #ae926d;transform:skewY(-5deg)}
+#scene[data-view="Лента"] canvas{height:75%;aspect-ratio:1;border:8px solid white;border-bottom-width:38px}
+@media(min-width:830px) and (max-width:1200px){main{grid-template-columns:minmax(260px,1fr) minmax(460px,1.25fr)}.parent-body{padding:9px}.source-actions,.random-row{display:flex;flex-wrap:wrap}.parents:not(.single-mode .parents){grid-template-columns:1fr}.parent-slot-b>.parent{width:100%}.stage{height:calc(100dvh - 320px)}}
+@media(max-width:829px){main{grid-template-columns:minmax(0,1fr);padding:12px;gap:16px}.stage{height:37dvh;min-height:195px}header{gap:8px;padding:10px 12px}.header-actions{gap:5px;flex:1 0 100%;justify-content:space-between}.project-actions{justify-content:start;flex-wrap:wrap}.row{gap:5px}button,.row select{font-size:12px;padding:7px}.tiles,#variants{gap:5px}#variants canvas,#featured canvas{height:52px}.parent-body{padding:10px}.header-actions .format-select{width:112px}.random-row{display:flex;flex-wrap:wrap}.source-actions{flex-wrap:wrap}#dock button{padding:7px 10px}.stage[data-tool=on]{touch-action:none}}
+.stage[data-tool=on]{cursor:crosshair;touch-action:none}
+.single-mode .advanced-mix{display:none}
+#mix-values{grid-template-columns:1fr}
+#theme{width:110px}
+#folder{width:180px}
+#draft:empty{display:none}
+#gallery .tiles>div{display:grid;align-content:start;gap:6px}
+#gallery .tiles>div button{padding:5px}
+#scene canvas{width:auto;height:auto}
+#scene[data-view="Телефон"] canvas,#scene[data-view="Книга"] canvas,#scene[data-view="Упаковка"] canvas,#scene[data-view="Лента"] canvas{width:auto}
+#scene[data-view="Визитка"] canvas{height:auto}
+@media(min-width:830px){.header-actions{flex:1}.header-actions button{padding-inline:9px}}
+@media(max-width:519px){.header-actions button{padding:6px}.header-actions .format-select{flex:1 0 106px}.project-actions{gap:4px}.lock-row button{font-size:10px}}
+#draft{min-width:145px;text-align:center}
+@media(max-width:1300px){#draft{order:3;min-width:0;font-size:11px}header{gap:7px}.header-actions{gap:5px}}
+@media(max-width:829px){h1{font-size:21px}#theme{width:88px;font-size:12px;padding:4px}#draft{max-width:106px}header{justify-content:space-between}.project-actions{flex:1;flex-wrap:nowrap}.header-actions{flex-wrap:wrap}.project-actions button{white-space:normal}#dock{gap:6px}.lock-row button{overflow-wrap:anywhere;white-space:normal}}
+@media(max-width:380px){#draft{display:none}.editor-tabs button{font-size:11px;padding-inline:4px}}
+@media(min-width:1201px){body:not(.single-mode) .random-row{display:flex;flex-wrap:wrap}body:not(.single-mode) .source-actions{flex-wrap:wrap}body:not(.single-mode) .lock-row button{font-size:10px;white-space:normal;overflow-wrap:anywhere}}
+#scene[data-view="Телефон"] canvas{width:min(26vh,42vw)}
+#scene[data-view="Книга"] canvas{width:min(30vh,55vw)}
+#scene[data-view="Упаковка"] canvas{width:min(21vh,45vw)}
+#scene[data-view="Лента"] canvas{width:min(43vh,70vw)}
+#scene[data-view="Визитка"] canvas{height:min(32vh,42vw)}
+@media(min-width:830px){.slide-rail{max-height:calc(100dvh - 262px)}.presentation-open{align-items:start}}
+@media(min-width:830px) and (max-width:1200px){.slide-rail{max-height:calc(100dvh - 320px)}}
+@media(min-width:830px) and (max-width:1100px){.presentation-open{grid-template-columns:74px minmax(0,1fr)}}
+</style></head>
 <body class="single-mode">
-<header><h1>Градиентная студия</h1><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="1:1">1:1 · Квадрат</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Вернуть генерацию перед рандомом (Ctrl / ⌘ + Z)">↶ Undo</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
+<header><h1>Градиентная студия</h1><select id="theme" aria-label="Тема"><option value="milk">Молоко</option><option value="powder">Пудра</option><option value="graphite">Графит</option></select><div class="header-actions"><select id="format" class="format-select" aria-label="Формат изображения"><option value="4:5">4:5 · Пост</option><option value="1:1">1:1 · Квадрат</option><option value="9:16">9:16 · Сторис</option></select><button id="undo" type="button" disabled title="Отменить правку страницы (⌘ Z)">↶ Назад</button><button id="redo" disabled title="Повторить правку (⌘ ⇧ Z)">↷</button><div class="project-actions"><button id="open-project" type="button" title="Открыть файл и заменить текущий проект">Открыть проект</button><button id="save-project" type="button">Сохранить проект</button><input id="project-file" type="file" accept=".json,application/json" hidden></div><span id="draft"></span><span id="status" role="status"></span><button id="save" type="button">Скачать PNG</button></div></header>
 <output id="project-status" role="status"></output>
 <main>
 <figure id="artwork">
@@ -156,7 +244,12 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 <h2>Страницы</h2><ol id="slide-strip" class="slide-list"></ol>
 <button id="slide-add-rail" type="button" aria-label="Добавить страницу" title="Добавить страницу">+</button>
 </aside>
-<div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div></figure>
+<div class="stage"><canvas id="preview" width="384" height="480" aria-label="Градиент"></canvas><canvas id="overlay" width="1080" height="1350" aria-label="Холст со слоями. Стрелки перемещают выбранный слой, Escape отменяет текущий жест." hidden></canvas><div id="layer-tools" class="layer-tools" aria-hidden="true" hidden><div class="layer-artboard"><div class="layer-guide layer-guide-x" hidden></div><div class="layer-guide layer-guide-y" hidden></div><div class="layer-frame"></div></div></div></div><div id="dock">
+<p id="stageNote"></p>
+<div class="row"><button id="similar" class="primary">Ещё 5 похожих</button><button id="surprise">Удиви меня</button><button id="before">До / после</button><button id="favorite">♡ Сохранить</button><button id="try">Примерить</button></div>
+<div id="variants"></div>
+</div>
+</figure>
 <div class="workbench">
 <div class="editor-tabs" role="tablist" aria-label="Инструменты редактора">
 <button id="tab-gradient" type="button" role="tab" aria-selected="true" aria-controls="panel-gradient">Градиент</button>
@@ -165,6 +258,12 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 <button id="tab-presentation" type="button" role="tab" aria-selected="false" aria-controls="panel-presentation" tabindex="-1">Презентация</button>
 </div>
 <section id="panel-gradient" class="editor-panel" role="tabpanel" aria-labelledby="tab-gradient">
+<div id="atelier">
+<div class="row"><span class="studio-title">Пресеты</span><button id="catalog">Все пресеты ↗</button><button id="favorites">♡ Коллекции</button></div>
+<div class="tiles" id="featured"></div>
+<div class="row"><select id="mood" aria-label="Настроение"><option value="">Настроение…</option></select><select id="material" aria-label="Материал"></select><label>Сила<input id="strength" type="range" min="0" max="100" value="45"></label></div>
+<div class="row"><select id="tool" aria-label="Инструмент"><option value="">На холсте…</option><option>Пятна</option><option>Пипетка</option><option>Светлее</option><option>Темнее</option><option>Ластик</option></select><input id="brushColor" type="color" value="#e69790" aria-label="Цвет пятна"><label>Размер<input type="range" id="radius" min="2" max="75" value="25"></label><button id="light">Место для текста</button></div>
+</div>
 <section class="mix-panel" aria-label="Скрещивание">
 <div class="mix-heading"><label class="mix-toggle"><input id="cross-enabled" type="checkbox">Скрещивание A + B</label><label class="mix-extra">Seed смеси<input id="mix-seed" type="number" min="0" max="4294967295" step="1" value="14721" aria-label="Seed смеси"></label></div>
 <div id="mix-values" class="mix-values mix-grid"><label class="range"><span>Доля B</span><output id="cross-amount-label" for="cross-amount">50%</output><input id="cross-amount" type="range" min="0" max="100" value="50"></label><label class="range"><span>Сила мутации</span><output id="mutation-label" for="mutation">35%</output><input id="mutation" type="range" min="0" max="100" value="35"></label></div>
@@ -177,12 +276,12 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 <section id="panel-photo" class="editor-panel" role="tabpanel" aria-labelledby="tab-photo" hidden></section>
 <section id="panel-presentation" class="editor-panel" role="tabpanel" aria-labelledby="tab-presentation" hidden>
 <div id="presentation-empty" class="mix-panel presentation-empty">
-<p>Текущая картинка станет первой страницей. Презентация хранится до обновления или закрытия вкладки.</p>
-<button id="presentation-create" class="presentation-primary" type="button">Создать презентацию</button>
+<p>Текущая картинка станет первой страницей. Черновик хранится в браузере. Чтобы перенести все страницы, сохраните проект.</p>
+<button id="series" class="primary">Создать серию из 5 страниц</button><button id="presentation-create" class="presentation-primary" type="button">Создать презентацию</button>
 </div>
 <div id="presentation-controls" class="mix-panel presentation-controls" hidden>
 <div class="presentation-bar"><h2>Страницы</h2><div class="presentation-actions">
-<button id="slide-add" type="button">+ Страница</button>
+<button id="seriesMore">+ Серия из 5 страниц</button><button id="slide-add" type="button">+ Страница</button>
 <button id="presentation-export" class="presentation-primary" type="button">Скачать PDF</button>
 </div></div>
 <ol id="slide-grid" class="slide-list presentation-grid"></ol>
@@ -230,6 +329,9 @@ body.number-dragging,body.number-dragging *{cursor:ns-resize!important;user-sele
 <fieldset class="save-choice"><legend>Сохранить пресет?</legend><label><input id="ai-save-no" type="radio" name="ai-save" value="no" checked>Нет, только попробовать</label><label><input id="ai-save-yes" type="radio" name="ai-save" value="yes">Да, в библиотеку браузера</label></fieldset>
 <div class="ai-footer"><label class="field">Название <input id="ai-name" type="text" maxlength="80" value="Мой паттерн"></label><button id="ai-apply" class="crop-apply" type="button" disabled>Создать пресет</button></div>
 </dialog>
+<dialog id="gallery"><div class="row"><h2 id="galleryTitle"></h2><button onclick="this.closest('dialog').close()">Закрыть</button></div>
+<div class="row" id="folders" hidden><input id="folder" value="Избранное" maxlength="60" placeholder="Название коллекции" aria-label="Коллекция" list="folderList"><datalist id="folderList"></datalist><button id="keep" class="primary">Сохранить страницу</button><button id="showFolder">Показать</button></div><div class="tiles" id="items"></div></dialog>
+<dialog id="fit"><div class="row"><select id="view" aria-label="Примерка"><option>Телефон</option><option>Визитка</option><option>Книга</option><option>Открытка</option><option>Упаковка</option><option>Лента</option></select><button onclick="this.closest('dialog').close()">Закрыть</button></div><div id="scene"></div></dialog>
 <script>
 "use strict";
 const presets = {
@@ -1491,7 +1593,7 @@ function applyGamut(target,lut) {
 function sampleComposition() {
   const target=document.createElement('canvas'),background=document.createElement('canvas');
   const settings=getSettings(),[w,h]=sizes[settings.format];
-  render(background,384,Math.round(384*h/w),settings);
+  render(background,480,Math.round(480*h/w),settings);decorate(background,art);
   const stack=layerEditor.snapshot();
   if(!stack.length)return sampleGamut(background);
   // Lay out text and photos in the same coordinates as the preview and PNG.
@@ -1528,37 +1630,15 @@ const byId=id=>document.getElementById(id);
 const canvas=byId("preview");
 const status=byId("status");
 const shapes=[['extracted','Цветовые формы'],['organic','Органические'],['round','Круглые'],['long','Вытянутые'],['angular','Угловатые'],['orb','Светящиеся диски'],['halo','Ореолы'],['hourglass','Песочные часы'],['mesh','Пастельная дымка'],['ribbons','Цветные петли'],['flare','Солнечный блик'],['sun','Солнечный диск'],['sunbow','Радуга и горизонт'],['bokeh','Цветочное боке'],['foliage','Тени листвы'],['canopy','Просветы в кроне'],['water','Водная рябь'],["embroidery-scatter", "Вышивка: Россыпь"],["embroidery-diagonal", "Вышивка: Диагональный сад"],["embroidery-bouquets", "Вышивка: Букеты на бархате"],["embroidery-tapestry", "Вышивка: Цветочный гобелен"],["embroidery-carpet", "Вышивка: Золотой ковёр"],["embroidery-rosette", "Вышивка: Огненная розетка"]];
-const initialKey=randomReadyKey();
+const initialKey='bright';
 const parents={a:newParent(initialKey),b:newParent(randomReadyKey(initialKey))};
 let pendingFrame=0;
 const uploads={a:null,b:null};
 let currentFormat=byId('format').value;
 let cropSession=null;
-const generationHistory=[];
 let gamutReference=null,gamutGrade=null;
 const selectControls=new Map();
 let openSelect=null;
-
-function rememberGeneration() {
-  generationHistory.push({grade:gamutGrade,parents:structuredClone(parents),format:currentFormat,
-    uploads:Object.fromEntries(Object.entries(uploads).map(([slot,upload])=>[slot,upload ? {...upload,crops:structuredClone(upload.crops)} : null])),
-    cross:byId('cross-enabled').checked,mix:['cross-amount','mutation','mix-seed'].map(id=>byId(id).value)});
-  if(generationHistory.length>50)generationHistory.shift();
-  byId('undo').disabled=false;
-}
-
-function undoGeneration() {
-  const previous=generationHistory.pop();
-  if(!previous)return;
-  closeSelect();
-  gamutGrade=previous.grade;
-  Object.assign(parents,previous.parents);Object.assign(uploads,previous.uploads);
-  currentFormat=previous.format;byId('format').value=currentFormat;
-  byId('cross-enabled').checked=previous.cross;
-  ['cross-amount','mutation','mix-seed'].forEach((id,i)=>byId(id).value=previous.mix[i]);
-  byId('undo').disabled=!generationHistory.length;
-  schedule();
-}
 
 function availableOptions(select) {
   return [...select.options].filter(option=>!option.hidden&&!option.disabled);
@@ -1632,9 +1712,8 @@ document.addEventListener('pointerdown',event=>{if(openSelect&&!openSelect.menu.
 window.addEventListener('resize',()=>closeSelect());
 document.addEventListener('scroll',event=>{if(openSelect&&!openSelect.menu.contains(event.target))closeSelect();},true);
 document.addEventListener('keydown',event=>{
-  if((event.ctrlKey||event.metaKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==='z'&&!event.target.closest('input,textarea,[contenteditable=true]')&&!document.querySelector('dialog[open]')) {
-    if(layerEditor.handlesUndo()){event.preventDefault();layerEditor.undo();}
-    else if(generationHistory.length){event.preventDefault();undoGeneration();}
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&event.key.toLowerCase()==='z'&&!event.target.closest('input,textarea,[contenteditable=true]')&&!document.querySelector('dialog[open]')){
+    event.preventDefault();travel(event.shiftKey?1:-1);
   }
 });
 
@@ -1682,7 +1761,7 @@ async function setParent(slot,key) {
     if(!crop){schedule();return;}
     upload.crops[format]=crop;
   }
-  parents[slot]=key==='custom' ? imageParent() : newParent(key);
+  parents[slot]=retain(slot,key==='custom' ? imageParent() : newParent(key));
   schedule();
 }
 
@@ -1851,7 +1930,7 @@ function setCrossLayout(enabled) {
   const first=displayedCrossMode===null;displayedCrossMode=enabled;
   const version=++layoutVersion;
   layoutTransition?.skipTransition();
-  if(first || matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  if(first || restoring || matchMedia('(prefers-reduced-motion:reduce)').matches) {
     layoutTransition=null;clearFallbackMotion();applyCrossLayout(enabled);return;
   }
   cancelAnimationFrame(pendingFrame);
@@ -1871,7 +1950,7 @@ function setCrossLayout(enabled) {
 function renderPreview() {
   cancelAnimationFrame(pendingFrame);pendingFrame=0;
   const settings=getSettings(),[w,h]=sizes[settings.format];
-  render(canvas,384,Math.round(384*h/w),settings);
+  render(canvas,480,Math.round(480*h/w),settings);decorate(canvas,art);
   layerEditor.compose();
   render(byId('a-preview'),96,Math.round(96*h/w),parentSettings('a'));
   render(byId('b-preview'),96,Math.round(96*h/w),parentSettings('b'));
@@ -1887,6 +1966,7 @@ function queuePreviewRender() {
 }
 
 function schedule() {
+  syncArt();
   syncPanel('a');syncPanel('b');
   for(const sync of selectControls.values())sync();
   const enabled=byId('cross-enabled').checked;
@@ -1922,9 +2002,9 @@ function shuffledPalette(colors,random=rng(freshSeed())) {
 
 function randomizePalette(slot) {
   if(parents[slot].key==='custom')return;
-  rememberGeneration();
+  recordState();
   const random=rng(freshSeed()),palettes=Object.values(presets);
-  parents[slot].colors=shuffledPalette(palettes[Math.floor(random()*palettes.length)].colors,random);
+  parents[slot].colors=retain(slot,{colors:shuffledPalette(palettes[Math.floor(random()*palettes.length)].colors,random)}).colors;
   finishRandomization(slot);
 }
 
@@ -1947,7 +2027,7 @@ function randomParent(excludedKey,fixedKey) {
 }
 
 function randomizeParent(slot) {
-  rememberGeneration();
+  recordState();
   const before=parents[slot];
   const next=randomParent(before.key,byId(slot+'-random-preset').checked ? null : before.key);
   if(!byId(slot+'-random-colors').checked)next.colors=[...before.colors];
@@ -1959,14 +2039,14 @@ function randomizeParent(slot) {
       if(before.shape==='extracted')next.geometry=before.geometry || presets[before.key];
     }
   }
-  parents[slot]=next;
+  parents[slot]=retain(slot,next);
   finishRandomization(slot);
 }
 
 function fullRandom() {
-  rememberGeneration();
-  parents.a=randomParent(parents.a.key);
-  parents.b=randomParent(parents.a.key);
+  recordState();
+  parents.a=retain('a',randomParent(parents.a.key));
+  parents.b=retain('b',randomParent(parents.a.key));
   const random=rng(freshSeed());
   if(byId('full-random-shapes').checked){assignRandomShape(parents.a,random);assignRandomShape(parents.b,random);}
   byId('cross-enabled').checked=true;
@@ -1977,12 +2057,12 @@ function fullRandom() {
 }
 
 function snapshotOutput() {
-  return {settings:getSettings(),stack:layerEditor.snapshot(),grade:gamutGrade};
+  return {settings:getSettings(),stack:layerEditor.snapshot(),grade:gamutGrade,style:structuredClone(art)};
 }
 
-async function renderOutput({settings,stack,grade}) {
+async function renderOutput({settings,stack,grade,style}) {
   const [width,height]=sizes[settings.format],output=document.createElement('canvas');
-  render(output,width,height,settings);
+  render(output,width,height,settings);decorate(output,style);
   await layerEditor.render(output,stack);
   applyGamut(output,grade);
   return output;
@@ -2912,7 +2992,7 @@ function createLayerEditor(onPreview) {
   };
   const storageKey='gradient-studio-text-templates-v1';
   const selected={text:null,photo:null};
-  const geometry=new Map(),history=[],fontLoads=new Map();
+  const geometry=new Map(),fontLoads=new Map();
   let activeTab='gradient',editTab='gradient',layers=[],serial=0,frame=0,drag=null,templates=[];
   try {
     const saved=JSON.parse(localStorage.getItem(storageKey)||'[]');
@@ -3000,7 +3080,7 @@ function createLayerEditor(onPreview) {
       if(action.endsWith('-template')){
         editTemplate(action,notice);
       } else if(action==='undo'){
-        undo();
+        travel(-1);
       } else if(action==='add'&&isText){
         remember();addLayer(type);
         const area=panel.querySelector('textarea');area.focus();area.select();
@@ -3051,26 +3131,8 @@ function createLayerEditor(onPreview) {
 
   function current(type=activeTab) {return layers.find(layer=>layer.id===selected[type]);}
 
-  function remember(changedLayer,previousValues) {
-    history.push({
-      layers:layers.map(layer=>layer===changedLayer?{...layer,...previousValues}:{...layer}),
-      selected:{...selected}
-    });
-    if(history.length>35)history.shift();
-    updateUndo();
-  }
-
-  function updateUndo() {
-    for(const button of document.querySelectorAll('[data-action=undo]'))button.hidden=!history.length;
-  }
-
-  function undo() {
-    if(drag){finishDrag(true);return;}
-    const previous=history.pop();
-    if(!previous)return;
-    layers=previous.layers;
-    Object.assign(selected,previous.selected);
-    refresh('text');refresh('photo');queue();
+  function remember() {
+    recordState();
   }
 
   function addLayer(type,overrides={}) {
@@ -3117,7 +3179,7 @@ function createLayerEditor(onPreview) {
       panel.querySelector('[data-action=visibility]').textContent=layer.visible?'Скрыть':'Показать';
     }
     refreshFontNote(panel,layer);
-    refreshTemplates();updateUndo();
+    refreshTemplates();
   }
 
   function refreshFontNote(panel,layer) {
@@ -3505,7 +3567,7 @@ function createLayerEditor(onPreview) {
       if(cancel){
         Object.assign(state.layer,state.original);
         if(current()===state.layer)syncTransform(state.layer);
-      }else remember(state.layer,state.original);
+      }
     }
     queue();
   }
@@ -3588,6 +3650,7 @@ function createLayerEditor(onPreview) {
   function selectTab(type) {
     finishDrag();
     closeSelect();activeTab=type;
+    if(ready)setTool(brush.value);
     if(type!=='presentation')editTab=type;
     for(const name of tabs){
       const selected=name===type,tab=byId('tab-'+name);
@@ -3652,13 +3715,13 @@ function createLayerEditor(onPreview) {
   return {
     compose,
     paint,
-    handlesUndo:()=>activeTab==='text'||activeTab==='photo',
-    undo,
+    textTemplate:text=>({...defaults.text,id:1,text}),
+    dragging:()=>!!drag,
     selectTab,
     activeTab:()=>activeTab,
     editTab:()=>editTab,
     snapshot:()=>layers.filter(layer=>layer.visible).map(layer=>({...layer})),
-    snapshotPage:()=>({activeTab:editTab,selected:{...selected},layers:layers.map(layer=>({...layer})),history:[...history]}),
+    snapshotPage:()=>({activeTab:editTab,selected:{...selected},layers:layers.map(layer=>({...layer}))}),
     snapshotProject:imageIndex=>({
       activeTab:editTab,selected:{...selected},
       layers:layers.map(({source,...layer})=>source?{...layer,image:imageIndex(source)}:layer)
@@ -3669,8 +3732,7 @@ function createLayerEditor(onPreview) {
       layers=state.layers.map(layer=>({...layer}));
       serial=layers.reduce((max,layer)=>Math.max(max,layer.id),0);
       Object.assign(selected,state.selected);
-      history.length=0;
-      if(state.history)history.push(...state.history);
+
       for(const type of ['text','photo']){
         byId('panel-'+type).querySelector('.layer-note').textContent='';
         refresh(type);
@@ -3774,32 +3836,6 @@ async function trackSourceImport(action) {
   pendingSourceImports++;updateProjectButtons();
   try {await action();}
   finally {pendingSourceImports--;updateProjectButtons();}
-}
-
-function snapshotProject() {
-  const images=[],imageIndices=new Map();
-  function imageIndex(source) {
-    if(!imageIndices.has(source)){
-      const data=source.toDataURL('image/png');
-      if(!data.startsWith('data:image/png;base64,'))throw Error('Не удалось сохранить изображение в проекте.');
-      imageIndices.set(source,images.push(data)-1);
-    }
-    return imageIndices.get(source);
-  }
-  const gradients=Object.fromEntries(projectSlots.map(slot=>{
-    const {geometry,...settings}=parents[slot],preset=presets[settings.key],upload=uploads[slot];
-    return [slot,{
-      settings,
-      geometry:geometry?.smart?cleanFilePreset(geometry):null,
-      preset:preset?.smart?cleanFilePreset(preset):null,
-      upload:upload?{name:upload.name,crops:upload.crops,image:imageIndex(upload.source)}:null
-    }];
-  }));
-  return {
-    kind:projectKind,version:1,...snapshotProjectControls(),gradients,
-    gamut:{reference:encodeGamut(gamutReference),grade:encodeGamut(gamutGrade)},
-    editor:layerEditor.snapshotProject(imageIndex),images
-  };
 }
 
 function snapshotProjectControls() {
@@ -3912,7 +3948,7 @@ async function readProject(text) {
   const gradients=Object.fromEntries(projectSlots.map(slot=>[slot,readProjectGradient(data.gradients?.[slot],imageAt)]));
   const reference=readGamut(data.gamut?.reference,gamutSampleSize**2*3,Uint8Array);
   const grade=readGamut(data.gamut?.grade,gamutGridSize**3*3,Uint8ClampedArray);
-  return {format:data.format,cross:data.cross,mix,random,gradients,reference,grade,editor:layerEditor.readProject(data.editor,imageAt)};
+  return {art:cleanArt(data.art),format:data.format,cross:data.cross,mix,random,gradients,reference,grade,editor:layerEditor.readProject(data.editor,imageAt)};
 }
 
 function applyProject(project,tab=project.editor.activeTab) {
@@ -3933,9 +3969,7 @@ function applyProject(project,tab=project.editor.activeTab) {
   byId('cross-enabled').checked=project.cross;
   for(const [id,value] of Object.entries(project.mix))byId(id).value=value;
   for(const [id,value] of Object.entries(project.random))byId(id).checked=value;
-  generationHistory.length=0;
-  if(project.generationHistory)generationHistory.push(...project.generationHistory);
-  byId('undo').disabled=!generationHistory.length;
+  art=structuredClone(project.art||blankArt());moving=null;
   layerEditor.restoreProject(project.editor,tab);
   schedule();
 }
@@ -3948,7 +3982,7 @@ async function saveProject() {
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const data=snapshotProject();
     const blob=new Blob([JSON.stringify(data)],{type:'application/json;charset=utf-8'});
-    downloadFile(blob,'gradient-project-'+data.gradients.a.settings.seed+'.json');
+    downloadFile(blob,'gradient-project-'+(data.pages?.[data.active]||data).gradients.a.settings.seed+'.json');
     projectStatus.textContent='Файл проекта передан браузеру.';
   }catch(error){
     console.error(error);projectStatus.textContent='Не удалось сохранить файл проекта.';
@@ -3960,14 +3994,14 @@ async function openProject() {
   if(!file||projectOperation||pendingSourceImports)return;
   projectOperation='open';updateProjectButtons();
   const editor=document.querySelector('main');editor.inert=true;
+  document.querySelector('header').inert=true;
   projectStatus.textContent='Открываю проект…';
   try {
-    const project=await readProject(await file.text());
-    applyProject(project);
+    await loadBook(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
     projectStatus.textContent='Проект открыт.';
   }catch(error){
     projectStatus.textContent=error instanceof SyntaxError?'Не удалось прочитать JSON-файл проекта.':error.message;
-  }finally{editor.inert=false;projectOperation=null;updateProjectButtons();}
+  }finally{editor.inert=false;document.querySelector('header').inert=false;projectOperation=null;updateProjectButtons();saveSoon();}
 }
 
 // PDF pages embed the rendered RGB pixels with lossless compression.
@@ -4027,7 +4061,7 @@ function createPresentation() {
     }));
     return {
       ...snapshotProjectControls(),gradients,editor:layerEditor.snapshotPage(),
-      reference:gamutReference,grade:gamutGrade,generationHistory:[...generationHistory]
+      reference:gamutReference,grade:gamutGrade,art:structuredClone(art)
     };
   }
 
@@ -4045,13 +4079,14 @@ function createPresentation() {
   }
 
   function updatePreview(source) {
-    if(!active)return;
+    if(!active||comparison)return;
     drawThumbnail(active.thumbnail,source);
     for(const thumbnail of active.previews)drawThumbnail(thumbnail,active.thumbnail);
   }
 
   function redrawLists() {
     closeMenu();
+    saveSoon();
     byId('artwork').classList.toggle('presentation-open',!!active);
     byId('slide-rail').hidden=!active;
     byId('presentation-empty').hidden=!!active;
@@ -4077,7 +4112,7 @@ function createPresentation() {
 
   function updateButtons() {
     const disabled=busy();
-    for(const id of ['presentation-create','slide-add','slide-add-rail','presentation-export'])byId(id).disabled=disabled;
+    for(const id of ['series','seriesMore','presentation-create','slide-add','slide-add-rail','presentation-export'])byId(id).disabled=disabled;
     for(const list of lists)for(const button of list.querySelectorAll('button'))button.disabled=disabled;
     if(disabled)closeMenu();
   }
@@ -4091,13 +4126,16 @@ function createPresentation() {
   }
 
   function showPage(page,view,focusTab=true) {
-    if(page!==active){
+    const changed=page!==active;
+    if(changed){
       if(active)rememberPage();
       active=page;
       applyProject(page.state,view);
       renderPreview();
     }else layerEditor.selectTab(view??layerEditor.editTab());
     redrawLists();
+    if(changed)resetTimeline();
+    saveSoon();
     if(focusTab)byId('tab-'+layerEditor.activeTab()).focus();
     const strip=lists[0],card=strip.children[pages.indexOf(page)];
     card?.scrollIntoView({block:'nearest',inline:'nearest',container:'nearest'});
@@ -4115,7 +4153,7 @@ function createPresentation() {
     if(busy()||!active)return;
     const state=snapshotPage();
     state.editor={activeTab:'gradient',layers:[],selected:{text:null,photo:null}};
-    state.generationHistory=[];
+
     showPage(addPage(pages.indexOf(active),state),'gradient');
   }
 
@@ -4154,7 +4192,7 @@ function createPresentation() {
     closeMenu();
     if(action==='duplicate'){
       if(page===active)rememberPage();
-      const state={...page.state,generationHistory:[],editor:{...page.state.editor,history:[]}};
+      const state=page.state;
       const copy=addPage(index,state,page.thumbnail);
       const inOverview=layerEditor.activeTab()==='presentation';
       showPage(copy,inOverview?'presentation':undefined,!inOverview);
@@ -4245,20 +4283,541 @@ function createPresentation() {
   byId('slide-add').addEventListener('click',add);
   byId('slide-add-rail').addEventListener('click',add);
   byId('presentation-export').addEventListener('click',exportPdf);
-  return {updatePreview,updateButtons};
+  function states(){
+    return pages.map(page=>page===active?snapshotPage():page.state);
+  }
+  function restore(states,index,single){
+    restoring=true;
+    try{
+      pages.length=0;active=null;
+      for(const state of states){
+        active=addPage(pages.length-1,state);
+        applyProject(state);
+        renderPreview();
+        active.state=snapshotPage();active.output=snapshotOutput();
+      }
+      active=pages[index]||null;
+      applyProject(active?.state||single);
+      renderPreview();redrawLists();
+    }finally{restoring=false;}
+  }
+  return {updatePreview,updateButtons,states,index:()=>pages.indexOf(active),restore,snapshotPage};
+}
+
+const materials=['Без фактуры','Акварельная бумага','Матовый шёлк','Перламутр','Матовое стекло','Пастель и мелки','Полупрозрачная органза','Тени цветов','Золотая пыль','Солнечные зайчики','Старая фотоплёнка'];
+const moods=[
+  ['Нежность','f6e5d7 f3c2cb fff3e1 d9cbec e8adc3','mesh',1],
+  ['Утренний свет','ffe7bb f7bc84 fffaf0 bdd7e2 e99985','flare',9],
+  ['Влюблённость','ffdcd9 f4aeb9 bc4667 ffb880 ffede3','bokeh',3],
+  ['Тихая роскошь','efe5cf 897058 533d46 bda67b fff8eb','ribbons',2],
+  ['Морской воздух','e3f6f0 71baba 327988 a1e5d3 f8eed9','water',4],
+  ['Летняя ностальгия','f7e4ba e28d56 819585 c25f45 f4c183','sunbow',10],
+  ['Японская весна','ffe7e8 eb9cb2 fbf4e7 9ca982 c18391','foliage',7],
+  ['Бархатный вечер','361934 6e3559 c47777 342956 e5aa81','halo',8]
+];
+function blankArt(){return {material:0,strength:45,marks:[],locks:{a:[],b:[]}};}
+let art=blankArt();
+function cleanArt(raw){
+  if(!raw)return blankArt();
+  if(!Number.isInteger(raw.material)||!materials[raw.material]||!projectNumber(raw.strength,0,100)||!Array.isArray(raw.marks))throw invalidProject();
+  const result=blankArt();
+  result.material=raw.material;result.strength=raw.strength;
+  for(const slot of ['a','b']){
+    const values=raw.locks?.[slot];
+    if(!Array.isArray(values)||!values.every(value=>Number.isInteger(value)&&value>=0&&value<5))throw invalidProject();
+    result.locks[slot]=values;
+  }
+  result.marks=raw.marks.map(({x,y,r,color,alpha,spot})=>{
+    if(!projectNumber(x,0,1)||!projectNumber(y,0,1)||!projectNumber(r,.01,1)||!projectColor(color)||!projectNumber(alpha,0,1))throw invalidProject();
+    return {x,y,r,color,alpha,spot:!!spot};
+  });
+  return result;
+}
+function decorate(target,style){
+  if(!style)return;
+  const w=target.width,h=target.height,ctx=target.getContext('2d');
+  ctx.save();
+  function glow(x,y,r,color,alpha){
+    const fill=ctx.createRadialGradient(x,y,0,x,y,r);
+    fill.addColorStop(0,color);fill.addColorStop(.28,color+'cc');fill.addColorStop(1,color+'00');
+    ctx.globalAlpha=alpha;ctx.fillStyle=fill;ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  for(const mark of style.marks)glow(mark.x*w,mark.y*h,mark.r*w,mark.color,mark.alpha);
+  const type=style.material,power=style.strength/100,random=rng(731);
+  ctx.globalAlpha=power;
+  if([1,4,5,10].includes(type)){
+    const frame=ctx.getImageData(0,0,w,h),pixels=frame.data;
+    const source=type===4?pixels.slice():null;
+    for(let i=0;i<pixels.length;i+=4){
+      const x=i/4%w,y=Math.floor(i/4/w);
+      const noise=(random()-.5)*power;
+      const delta=type===1?noise*49+power*7*Math.sin(x*.45+Math.sin(y*.15)):
+        type===5?noise*89+power*12*Math.sin((x+y)*.65):noise*64;
+      if(type===4){
+        const offset=clamp(Math.round(x+noise*w*.065),0,w-1);
+        for(let c=0;c<3;c++)pixels[i+c]=source[(y*w+offset)*4+c];
+      }else for(let c=0;c<3;c++)pixels[i+c]+=delta+(type===10?(1-c)*power*23:0);
+    }
+    ctx.putImageData(frame,0,0);
+    if(type===10)glow(0,h*.36,w*.54,'#ff763b',power*.7);
+  }
+  if([2,3,6].includes(type)){
+    ctx.globalCompositeOperation=type===3?'screen':'soft-light';
+    for(let n=0;n<3;n++){
+      const g=ctx.createLinearGradient(0,h*n*.16,w,h*(.75-n*.21));
+      for(let j=0;j<=16;j++)g.addColorStop(j/16,type===3?['#a7f6ec','#fcb0ec','#ffedbe','#8ca3ef'][j%4]:j%2?'#ffffff':'#261936');
+      ctx.globalAlpha=power*(type===6?.21:.35);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    }
+    if(type===6){
+      ctx.globalAlpha=power*.18;ctx.fillStyle='#fff';
+      for(let x=0;x<w;x+=3)ctx.fillRect(x,0,1,h);
+      for(let y=0;y<h;y+=3)ctx.fillRect(0,y,w,1);
+    }
+  }
+  if(type===7){
+    ctx.filter='blur('+w*.012+'px)';ctx.fillStyle='#24152f';ctx.globalAlpha=power*.46;
+    for(let i=0;i<12;i++){
+      ctx.save();ctx.translate(random()*w,random()*h);ctx.rotate(random()*5);
+      for(let j=0;j<7;j++){ctx.rotate(Math.PI*2/7);ctx.beginPath();ctx.ellipse(0,w*.06,w*.037,w*.08,0,0,Math.PI*2);ctx.fill();}
+      ctx.restore();
+    }
+  }
+  if(type===8||type===9){
+    ctx.globalCompositeOperation='screen';
+    for(let i=0;i<(type===8?1850:22);i++)glow(random()*w,random()*h,w*(type===8?.001+random()*.005:.03+random()*.18),type===8?'#ffd267':'#fff5b9',power*random());
+  }
+  ctx.restore();
+}
+function retain(slot,next){
+  for(const i of art.locks[slot])next.colors[i]=parents[slot].colors[i];
+  return next;
+}
+function syncArt(){
+  byId('material').value=art.material;
+  byId('strength').value=art.strength;
+  for(const button of document.querySelectorAll('.lock-row button')){
+    const locked=art.locks[button.dataset.slot].includes(+button.dataset.index);
+    button.setAttribute('aria-pressed',locked);
+    button.textContent=locked?'Снять':'Закрепить';
+  }
+  for(const b of byId('featured').children)b.setAttribute('aria-pressed',b.dataset.key===parents.a.key);
+}
+function tile(container,title,action){
+  const button=document.createElement('button'),view=document.createElement('canvas');
+  button.title=title;button.setAttribute('aria-label',title);button.onclick=action;button.append(view);
+  if(container.id==='items'){
+    const label=document.createElement('span');label.textContent=title;button.append(label);
+  }
+  container.append(button);
+  return view;
+}
+function gallery(container,keys,slot){
+  container.replaceChildren();
+  for(const key of keys){
+    const preset=presets[key];
+    const view=tile(container,preset.name,()=>{
+      byId('gallery').close();setParent(slot,key);
+    });
+    view.parentElement.dataset.key=key;
+    render(view,128,160,{...newParent(key),preset,presetKey:key,format:'4:5'});
+  }
+}
+function catalog(slot){
+  byId('galleryTitle').textContent='Пресеты · '+slot.toUpperCase();
+  byId('folders').hidden=true;
+  gallery(byId('items'),Object.keys(presets),slot);
+  byId('gallery').showModal();
+}
+const stage=document.querySelector('.stage');
+const brush=byId('tool');
+let moving=null,painting=false;
+function setTool(value){
+  lastTouch=null;
+  brush.value=value;
+  const enabled=layerEditor.activeTab()==='gradient'&&value;
+  stage.dataset.tool=enabled?'on':'off';
+  byId('stageNote').textContent=enabled?({
+    'Пятна':'Двойной щелчок или двойное касание добавит пятно. Перетащите его, измените размер колёсиком или ползунком.',
+    'Пипетка':'Коснитесь цвета на холсте. Он станет цветом следующего пятна.',
+    'Ластик':'Проведите по добавленным пятнам или мазкам, чтобы удалить их.'
+  }[value]||'Проведите по холсту. Размер кисти меняется ползунком.'):'';
+}
+function pointAt(event){
+  const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/canvas.width,rect.height/canvas.height);
+  const x=.5+(event.clientX-rect.left-rect.width/2)/(canvas.width*scale);
+  const y=.5+(event.clientY-rect.top-rect.height/2)/(canvas.height*scale);
+  if(x>=0&&x<1&&y>=0&&y<1)return {x,y};
+}
+function distance(mark,p){return Math.hypot(p.x-mark.x,(p.y-mark.y)*canvas.height/canvas.width);}
+function hit(p){return art.marks.findLast(m=>m.spot&&distance(m,p)<m.r*.8);}
+function paintPoint(p){
+  if(brush.value==='Пятна'){
+    if(moving)Object.assign(moving,p);
+  }else if(brush.value==='Ластик'){
+    art.marks=art.marks.filter(m=>distance(m,p)>m.r*.5);
+  }else if(['Светлее','Темнее'].includes(brush.value)){
+    const r=+byId('radius').value/100;
+    if(painting.last&&distance(painting.last,p)<r*.08)return;
+    painting.last=p;
+    art.marks.push({...p,r,color:brush.value==='Светлее'?'#ffffff':'#160e23',alpha:.12,spot:false});
+  }
+  queuePreviewRender();
+}
+function addSpot(p,color,r){
+  moving={...p,color,r,alpha:.94,spot:true};
+  art.marks.push(moving);byId('radius').value=r*100;byId('brushColor').value=color;
+  setTool('Пятна');queuePreviewRender();
+}
+let lastTouch;
+stage.addEventListener('pointerdown',event=>{
+  if(stage.dataset.tool!=='on'||event.button!==0)return;
+  const p=pointAt(event);if(!p)return;
+  if(brush.value==='Пипетка'){
+    const source=visibleArt(),rgb=source.getContext('2d').getImageData(Math.floor(p.x*source.width),Math.floor(p.y*source.height),1,1).data;
+    byId('brushColor').value='#'+Array.from(rgb.slice(0,3),v=>v.toString(16).padStart(2,'0')).join('');
+    moving=null;setTool('Пятна');return;
+  }
+  if(brush.value==='Пятна'){
+    moving=hit(p);
+    if(lastTouch&&performance.now()-lastTouch.time<360&&distance(lastTouch,p)<.045){
+      addSpot(p,byId('brushColor').value,+byId('radius').value/100);lastTouch=null;return;
+    }
+    lastTouch={...p,time:performance.now()};
+    if(!moving)return;
+    byId('radius').value=moving.r*100;byId('brushColor').value=moving.color;
+  }
+  stage.setPointerCapture(event.pointerId);painting={id:event.pointerId};
+  if(brush.value!=='Пятна')paintPoint(p);
+});
+stage.addEventListener('pointermove',event=>{
+  if(painting.id!==event.pointerId)return;
+  const p=pointAt(event);if(p)paintPoint(p);
+});
+stage.addEventListener('lostpointercapture',()=>{painting=false;});
+stage.addEventListener('wheel',event=>{
+  if(stage.dataset.tool!=='on'||brush.value!=='Пятна')return;
+  const p=pointAt(event);if(!p)return;
+  moving=hit(p);if(!moving)return;
+  event.preventDefault();moving.r=clamp(moving.r-Math.sign(event.deltaY)*.02,.02,.75);
+  byId('radius').value=moving.r*100;queuePreviewRender();
+},{passive:false});
+function visibleArt(){const overlay=byId('overlay');return overlay.hidden||overlay.dataset.layers==='false'&&!gamutGrade&&!layerEditor.snapshot().length?canvas:overlay;}
+const encodedImages=new WeakMap();
+function encodePage(state){
+  const images=[],indices=new Map();
+  function storeImage(source){
+    if(!encodedImages.has(source))encodedImages.set(source,source.toDataURL('image/png'));
+    if(!indices.has(source))indices.set(source,images.push(encodedImages.get(source))-1);
+    return indices.get(source);
+  }
+  const gradients={};
+  for(const slot of projectSlots){
+    const {settings:parent,upload}=state.gradients[slot],{geometry,...settings}=parent;
+    const preset=presets[settings.key];
+    gradients[slot]={settings,geometry:geometry?.smart?cleanFilePreset(geometry):null,preset:preset?.smart?cleanFilePreset(preset):null,
+      upload:upload?{name:upload.name,crops:upload.crops,image:storeImage(upload.source)}:null};
+  }
+  const {activeTab,selected,layers}=state.editor;
+  return {kind:projectKind,version:1,format:state.format,cross:state.cross,mix:state.mix,random:state.random,art:state.art,
+    gradients,gamut:{reference:encodeGamut(state.reference),grade:encodeGamut(state.grade)},images,
+    editor:{activeTab,selected,layers:layers.map(({source,...layer})=>source?{...layer,image:storeImage(source)}:layer)}};
+}
+function snapshotProject(){
+  const pages=presentation.states();
+  if(!pages.length)return encodePage(presentation.snapshotPage());
+  return {kind:projectKind,version:2,active:presentation.index(),pages:pages.map(encodePage)};
+}
+async function loadBook(data){
+  if(data?.kind!==projectKind)throw invalidProject();
+  if(data.version===1){
+    const state=await readProject(JSON.stringify(data));
+    presentation.restore([],0,state);
+  }else{
+    if(data.version!==2||!Array.isArray(data.pages)||!Number.isInteger(data.active)||!data.pages[data.active])throw invalidProject();
+    const pages=[];
+    for(const page of data.pages)pages.push(await readProject(JSON.stringify(page)));
+    presentation.restore(pages,data.active);
+  }
+  resetTimeline();saveSoon();
+}
+let timeline=[],cursor=-1,lastKey='',saveTimer,ready=false,restoring=false;
+const ids=new WeakMap();
+let serialId=0;
+function fingerprint(state){
+  return JSON.stringify(state,(key,value)=>{
+    if(key==='activeTab'||key==='selected')return undefined;
+    if(value instanceof HTMLCanvasElement||value instanceof HTMLImageElement||ArrayBuffer.isView(value)){
+      if(!ids.has(value))ids.set(value,++serialId);
+      return ids.get(value);
+    }
+    return value;
+  });
+}
+function timelineButtons(){
+  byId('undo').disabled=cursor<1;
+  byId('redo').disabled=cursor>=timeline.length-1;
+  byId('before').disabled=!baseline&&cursor<1;
+}
+function resetTimeline(){
+  timeline=[];cursor=-1;lastKey='';moving=null;
+  byId('variants').replaceChildren();baseline=null;
+  recordState();
+}
+function recordState(){
+  if(!ready||restoring)return;
+  const state=presentation.snapshotPage(),key=fingerprint(state);
+  if(lastKey!==key){
+    if(baseline&&(baseline.format!==currentFormat||baseline.gradients.b.settings.key!==parents.b.key||baseline.gradients.a.settings.key!==parents.a.key||baseline.cross!==state.cross)){
+      baseline=null;byId('variants').replaceChildren();
+    }
+    const now=performance.now(),focus=document.activeElement;
+    const group=painting|| (focus?.matches('input,textarea')?focus:null);
+    const merge=group&&cursor>0&&timeline[cursor].group===group&&now-timeline[cursor].time<550;
+    timeline.splice(cursor+1);
+    if(merge)timeline.pop();
+    timeline.push({state,group,time:now});
+    if(timeline.length>60)timeline.shift();
+    cursor=timeline.length-1;lastKey=key;saveSoon();
+  }
+  timelineButtons();
+}
+function travel(step){
+  recordState();
+  const entry=timeline[cursor+step];if(!entry)return;
+  cursor+=step;lastKey=fingerprint(entry.state);moving=null;
+  applyProject(entry.state,layerEditor.activeTab());renderPreview();timelineButtons();
+}
+const db=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('gradient-studio-library',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('studio');
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+});
+async function storage(method,...args){
+  const connection=await db;
+  return new Promise((resolve,reject)=>{
+    const tx=connection.transaction('studio',method==='get'?'readonly':'readwrite');
+    const req=tx.objectStore('studio')[method](...args);
+    tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error);
+  });
+}
+async function persist(){
+  clearTimeout(saveTimer);
+  if(!ready||restoring||projectOperation==='open')return;
+  try{
+    await storage('put',snapshotProject(),'draft');
+    byId('draft').textContent='Сохранено в браузере';
+  }catch{byId('draft').textContent='Автосохранение недоступно · скачайте проект';}
+}
+function saveSoon(){
+  if(!ready||restoring)return;
+  byId('draft').textContent='Сохраняю…';clearTimeout(saveTimer);saveTimer=setTimeout(persist,650);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persist();});
+window.addEventListener('pagehide',persist);
+let library=[];
+function listFavorites(){
+  const items=byId('items'),name=byId('folder').value.trim();
+  items.replaceChildren();
+  byId('folderList').replaceChildren(...Array.from(new Set(library.map(x=>x.folder)),folder=>new Option(folder,folder)));
+  for(const item of library.filter(x=>!name||x.folder===name)){
+    const card=document.createElement('div'),image=new Image(),button=document.createElement('button');
+    image.src=item.thumb;image.style.width='100%';image.alt=item.folder;
+    button.append(image,document.createTextNode(item.folder));
+    button.onclick=async()=>{
+      try{applyProject(await readProject(JSON.stringify(item.page)));byId('gallery').close();renderPreview();}
+      catch{projectStatus.textContent='Не удалось открыть страницу.';}
+    };
+    const remove=document.createElement('button');remove.textContent='Удалить';
+    remove.onclick=async()=>{
+      if(!confirm('Удалить из коллекции?'))return;
+      await updateLibrary(library.filter(x=>x!==item));
+    };
+    card.append(button,remove);items.append(card);
+  }
+  if(!items.children.length)items.textContent='Здесь пока пусто.';
+}
+async function updateLibrary(next){
+  try{await storage('put',next,'favorites');library=next;listFavorites();}
+  catch{byId('galleryTitle').textContent='Недостаточно места для коллекции';}
+}
+function favorites(save){
+  byId('galleryTitle').textContent='Мои коллекции';byId('folders').hidden=false;
+  byId('folder').value=save?'Избранное':'';
+  listFavorites();byId('gallery').showModal();
+}
+let baseline=null,comparison=null;
+function similar(){
+  baseline=presentation.snapshotPage();timelineButtons();
+  const strip=byId('variants');strip.replaceChildren();
+  for(let i=0;i<6;i++){
+    const slot=baseline.cross&&baseline.mix['cross-amount']>50?'b':'a';
+    const state=structuredClone(baseline.gradients[slot].settings);
+    if(i){
+      state.angle=clamp(state.angle+[0,-18,22,-45,60,90][i],-180,180);
+      state.scale=clamp(state.scale+(i%2?1:-1)*i*5,0,100);
+      state.warp=clamp(state.warp+Math.round(Math.random()*60-30),0,100);
+      if(i>3)state.seed=freshSeed();
+    }
+    const settings=getSettings();
+    Object.assign(slot==='a'?settings:settings.cross.second,state);
+    const view=tile(strip,i?'Вариант '+i:'Исходник',()=>{
+      parents[slot]=retain(slot,structuredClone(state));schedule();
+      for(const b of strip.children)b.setAttribute('aria-pressed',b===view.parentElement);
+    });
+    view.parentElement.setAttribute('aria-pressed',i===0);
+    render(view,128,Math.round(128*sizes[currentFormat][1]/1080),settings);
+    decorate(view,art);applyGamut(view,gamutGrade);
+  }
+}
+function compare(){
+  if(comparison){comparison.remove();comparison=null;byId('before').textContent='До / после';layerEditor.compose();return;}
+  const old=baseline||timeline[Math.max(0,cursor-1)]?.state;
+  if(!old)return;
+  const now=presentation.snapshotPage(),tab=layerEditor.activeTab();
+  restoring=true;
+  try{
+    applyProject(old,'gradient');renderPreview();
+    comparison=document.createElement('canvas');
+    const source=visibleArt();comparison.width=source.width;comparison.height=source.height;
+    comparison.getContext('2d').drawImage(source,0,0);
+    comparison.style.cssText='position:absolute;inset:0;z-index:4;background:var(--base);pointer-events:none';
+    applyProject(now,tab);renderPreview();stage.append(comparison);
+    byId('before').textContent='К правкам';
+  }finally{restoring=false;}
+}
+function series(){
+  if(projectOperation||pendingSourceImports)return;
+  const original=presentation.snapshotPage();
+  const pages=[original];
+  for(let i=1;i<=5;i++){
+    const state={...original,art:structuredClone(original.art),gradients:{...original.gradients}};
+    const parent=structuredClone(original.gradients.a.settings);
+    parent.angle=clamp(parent.angle+(i-3)*14,-180,180);
+    parent.scale=clamp(parent.scale+i*4,0,100);
+    state.gradients.a={...original.gradients.a,settings:parent};
+    const titles=['','Название','Главная мысль','Фотография','«Ваша цитата»','Спасибо!'];
+    const copy=layerEditor.textTemplate(titles[i]);
+    Object.assign(copy,{y:[0,48,21,84,48,50][i],size:[0,104,72,48,78,100][i],color:'#392736',italic:i===4});
+    state.art.marks.push({x:.5,y:copy.y/100,r:i===2?.99:.72,color:'#fffaf3',alpha:.95,spot:true});
+    const layers=[copy];
+    if(i===3){
+      const photo=original.editor.layers.find(x=>x.type==='photo');
+      if(photo)layers.unshift({...photo,id:2,x:50,y:42,width:70,visible:true});
+    }
+    state.editor={layers,selected:{text:1,photo:layers.length>1?2:null},activeTab:'text'};
+    pages.push(state);
+  }
+  const existing=presentation.states();
+  if(existing.length)pages.splice(0,1);
+  presentation.restore([...existing,...pages],existing.length);
+  layerEditor.selectTab('presentation');resetTimeline();saveSoon();
+}
+async function initStudio(){
+  const theme=byId('theme');
+  try{theme.value=localStorage.getItem('studio-theme')||'milk';}catch{}
+  document.documentElement.dataset.theme=theme.value;
+  theme.onchange=()=>{
+    document.documentElement.dataset.theme=theme.value;
+    try{localStorage.setItem('studio-theme',theme.value);}catch{}
+  };
+  byId('redo').onclick=()=>travel(1);
+  byId('undo').onclick=()=>travel(-1);
+  byId('series').onclick=series;
+  byId('seriesMore').onclick=series;
+  for(const slot of projectSlots){
+    const row=document.createElement('div');row.className='lock-row';
+    for(let i=0;i<5;i++){
+      const b=document.createElement('button');b.dataset.slot=slot;b.dataset.index=i;
+      b.onclick=()=>{
+        const list=art.locks[slot];
+        art.locks[slot]=list.includes(i)?list.filter(x=>x!==i):list.concat(i);
+        syncArt();recordState();
+      };
+      row.append(b);
+    }
+    byId(slot+'-palette').after(row);
+    const thumb=byId(slot+'-preview');
+    thumb.title='Выбрать пресет';thumb.onclick=()=>catalog(slot);
+    const advanced=document.createElement('details');
+    advanced.innerHTML='<summary>Точные настройки</summary>';
+    const seed=byId(slot+'-seed').closest('label');
+    seed.before(advanced);advanced.append(seed);
+  }
+  const advanced=document.createElement('details');
+  advanced.innerHTML='<summary>Параметры смешивания</summary>';
+  byId('mix-values').after(advanced);
+  advanced.append(byId('mix-seed').closest('label'),byId('mutation').closest('label'));
+  advanced.className='advanced-mix';
+  byId('catalog').onclick=()=>catalog('a');
+  gallery(byId('featured'),[1,2,4,7,14,18].map(i=>Object.keys(presets)[i]),'a');
+  materials.forEach((name,i)=>byId('material').add(new Option(name,i)));
+  moods.forEach(([name],i)=>byId('mood').add(new Option(name,i)));
+  byId('mood').onchange=event=>{
+    if(!event.target.value)return;
+    const [,palette,shape,material]=moods[+event.target.value];
+    const key=Object.keys(presets).find(key=>presets[key].shape===shape)||'bright';
+    const next=newParent(key);
+    Object.assign(next,{shape,seed:freshSeed(),colors:palette.split(' ').map(x=>'#'+x)});
+    parents.a=retain('a',next);art.material=material;byId('cross-enabled').checked=false;
+    event.target.value='';finishRandomization();
+  };
+  byId('material').onchange=event=>{art.material=+event.target.value;queuePreviewRender();};
+  byId('strength').oninput=event=>{art.strength=+event.target.value;queuePreviewRender();};
+  brush.onchange=()=>{moving=null;setTool(brush.value);};
+  byId('light').onclick=()=>addSpot({x:.5,y:.36},'#fffaf3',.66);
+  byId('radius').oninput=event=>{if(moving){moving.r=+event.target.value/100;queuePreviewRender();}};
+  byId('brushColor').oninput=event=>{if(moving){moving.color=event.target.value;queuePreviewRender();}};
+  byId('similar').onclick=similar;
+  byId('surprise').onclick=fullRandom;
+  byId('before').onclick=compare;
+  document.addEventListener('pointerdown',event=>{if(comparison&&!event.target.closest('#before'))compare();},true);
+  byId('try').onclick=()=>{
+    renderPreview();
+    const scene=byId('scene'),view=document.createElement('canvas'),source=visibleArt();
+    view.width=source.width;view.height=source.height;view.getContext('2d').drawImage(source,0,0);
+    scene.replaceChildren(view);scene.dataset.view=byId('view').value;byId('fit').showModal();
+  };
+  byId('view').onchange=event=>byId('scene').dataset.view=event.target.value;
+  byId('favorite').onclick=()=>favorites(true);
+  byId('favorites').onclick=()=>favorites(false);
+  byId('showFolder').onclick=listFavorites;
+  byId('folder').onchange=listFavorites;
+  byId('keep').onclick=async()=>{
+    const folder=byId('folder').value.trim()||'Избранное';
+    const thumb=document.createElement('canvas'),source=visibleArt();
+    thumb.width=160;thumb.height=160*source.height/source.width;
+    thumb.getContext('2d').drawImage(source,0,0,160,thumb.height);
+    await updateLibrary([...library,{page:encodePage(presentation.snapshotPage()),folder,thumb:thumb.toDataURL('image/jpeg')}]);
+  };
+  document.querySelector('main').inert=true;
+  document.querySelector('header').inert=true;
+  try{
+    library=await storage('get','favorites')||[];
+    const draft=await storage('get','draft');
+    if(draft){await loadBook(draft);byId('draft').textContent='Черновик восстановлен';}
+  }catch{byId('draft').textContent='Не удалось открыть хранилище браузера';}
+  finally{
+    document.querySelector('main').inert=false;
+    document.querySelector('header').inert=false;
+    ready=true;resetTimeline();schedule();
+  }
 }
 
 restoreSmartPresets();
 
 buildPanel('a');buildPanel('b');
-for(const select of document.querySelectorAll('select'))enhanceSelect(select);
-const layerEditor=createLayerEditor(source=>presentation.updatePreview(source));
+for(const select of document.querySelectorAll('select:not(#theme,#mood,#material,#tool,#view)'))enhanceSelect(select);
+const layerEditor=createLayerEditor(source=>{
+  presentation.updatePreview(source);
+  if(!layerEditor.dragging())recordState();
+});
 const presentation=createPresentation();
 enableNumberDragging();
-byId('undo').addEventListener('click',undoGeneration);
+
 const parentLayoutObserver=new ResizeObserver(updateParentLayout);
 parentLayoutObserver.observe(byId('parents'));parentLayoutObserver.observe(byId('parent-b'));
 window.addEventListener('resize',updateParentLayout);
+for(const id of [...projectRandomFields,'lock-gamut'])byId(id).addEventListener('change',()=>queueMicrotask(recordState));
 byId('cross-enabled').addEventListener('change',schedule);
 byId('cross-amount').addEventListener('input',schedule);
 byId('mutation').addEventListener('input',schedule);
@@ -4271,7 +4830,7 @@ byId('save-project').addEventListener('click',saveProject);
 byId('open-project').addEventListener('click',()=>byId('project-file').click());
 byId('project-file').addEventListener('change',openProject);
 byId('cross-enabled').checked=false;
-schedule();
+initStudio();
 
 </script>
 </body>
